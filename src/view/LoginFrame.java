@@ -109,6 +109,7 @@ public class LoginFrame extends JFrame {
         chkTampilkanPassword.addActionListener(e ->
                 txtPassword.setEchoChar(chkTampilkanPassword.isSelected() ? (char) 0 : defaultEchoChar)
         );
+        txtUsername.addActionListener(e -> txtPassword.requestFocusInWindow());
         txtPassword.addActionListener(e -> prosesLogin());
         btnLogin.addActionListener(e -> prosesLogin());
         btnKeRegister.addActionListener(e -> bukaRegister());
@@ -126,6 +127,7 @@ public class LoginFrame extends JFrame {
             return;
         }
 
+        btnLogin.setEnabled(false);
         try {
             User user = userDAO.login(username, password);
             if (user == null) {
@@ -133,15 +135,13 @@ public class LoginFrame extends JFrame {
                         "Username atau password salah.",
                         "Login Gagal",
                         JOptionPane.ERROR_MESSAGE);
+                txtPassword.setText("");
+                txtPassword.requestFocusInWindow();
                 return;
             }
 
             if ("ADMIN".equals(user.getRole())) {
-                // TODO: Hubungkan ke AdminDashboardFrame setelah komponen Anggota 3 selesai
-                JOptionPane.showMessageDialog(this,
-                        "Login Admin berhasil (" + user.getNama() + ").\nAdminDashboardFrame akan dibuka di sini.",
-                        "Login Admin",
-                        JOptionPane.INFORMATION_MESSAGE);
+                bukaDashboardAdmin(user);
                 return;
             }
 
@@ -152,6 +152,24 @@ public class LoginFrame extends JFrame {
                     "Gagal terhubung ke database:\n" + ex.getMessage(),
                     "Kesalahan Database",
                     JOptionPane.ERROR_MESSAGE);
+        } finally {
+            btnLogin.setEnabled(true);
+        }
+    }
+
+    private void bukaDashboardAdmin(User user) {
+        try {
+            // Muat dinamis agar LoginFrame tetap bisa dikompilasi/dijalankan sebelum DAO Admin lengkap
+            Class<?> cls = Class.forName("view.AdminDashboardFrame");
+            JFrame adminFrame = (JFrame) cls.getConstructor(User.class).newInstance(user);
+            adminFrame.setVisible(true);
+            dispose();
+        } catch (ReflectiveOperationException | LinkageError ex) {
+            JOptionPane.showMessageDialog(this,
+                    "Login Admin berhasil (" + user.getNama() + "), namun AdminDashboardFrame belum bisa dimuat:\n"
+                            + ex.getMessage(),
+                    "Info Admin",
+                    JOptionPane.INFORMATION_MESSAGE);
         }
     }
 

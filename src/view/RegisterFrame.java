@@ -3,6 +3,7 @@ package view;
 import DAO.UserDAO;
 import java.awt.*;
 import java.sql.SQLException;
+import java.sql.SQLIntegrityConstraintViolationException;
 import javax.swing.*;
 
 public class RegisterFrame extends JFrame {
@@ -114,27 +115,31 @@ public class RegisterFrame extends JFrame {
         String konfirmasi = new String(txtKonfirmasiPassword.getPassword());
 
         if (nama.isEmpty() || username.isEmpty() || noHp.isEmpty() || password.isEmpty()) {
-            JOptionPane.showMessageDialog(this,
-                    "Semua field wajib diisi.",
-                    "Validasi Registrasi",
-                    JOptionPane.WARNING_MESSAGE);
+            peringatan("Semua field wajib diisi.");
+            return;
+        }
+        if (nama.length() > 100) {
+            peringatan("Nama lengkap maksimal 100 karakter.");
+            return;
+        }
+        if (username.contains(" ") || username.length() > 50) {
+            peringatan("Username tidak boleh mengandung spasi dan maksimal 50 karakter.");
+            return;
+        }
+        if (!noHp.matches("^[0-9+\\-\\s]{8,20}$")) {
+            peringatan("No. HP harus terdiri dari 8-20 karakter angka.");
             return;
         }
         if (password.length() < 6) {
-            JOptionPane.showMessageDialog(this,
-                    "Password minimal 6 karakter.",
-                    "Validasi Registrasi",
-                    JOptionPane.WARNING_MESSAGE);
+            peringatan("Password minimal 6 karakter.");
             return;
         }
         if (!password.equals(konfirmasi)) {
-            JOptionPane.showMessageDialog(this,
-                    "Konfirmasi password tidak cocok.",
-                    "Validasi Registrasi",
-                    JOptionPane.WARNING_MESSAGE);
+            peringatan("Konfirmasi password tidak cocok.");
             return;
         }
 
+        btnDaftar.setEnabled(false);
         try {
             boolean berhasil = userDAO.register(username, password, nama, noHp);
             if (berhasil) {
@@ -143,7 +148,17 @@ public class RegisterFrame extends JFrame {
                         "Registrasi Berhasil",
                         JOptionPane.INFORMATION_MESSAGE);
                 kembaliKeLogin();
+            } else {
+                JOptionPane.showMessageDialog(this,
+                        "Registrasi gagal diproses. Silakan coba lagi.",
+                        "Registrasi Gagal",
+                        JOptionPane.ERROR_MESSAGE);
             }
+        } catch (SQLIntegrityConstraintViolationException ex) {
+            JOptionPane.showMessageDialog(this,
+                    "Username '" + username + "' sudah digunakan. Silakan pilih username lain.",
+                    "Registrasi Gagal",
+                    JOptionPane.ERROR_MESSAGE);
         } catch (SQLException ex) {
             String msg = "23000".equals(ex.getSQLState())
                     ? "Username '" + username + "' sudah digunakan. Silakan pilih username lain."
@@ -152,7 +167,13 @@ public class RegisterFrame extends JFrame {
                     msg,
                     "Registrasi Gagal",
                     JOptionPane.ERROR_MESSAGE);
+        } finally {
+            btnDaftar.setEnabled(true);
         }
+    }
+
+    private void peringatan(String pesan) {
+        JOptionPane.showMessageDialog(this, pesan, "Validasi Registrasi", JOptionPane.WARNING_MESSAGE);
     }
 
     protected void kembaliKeLogin() {
