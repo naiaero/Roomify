@@ -46,8 +46,8 @@ public class UserDAO {
     public List<User> getAllCustomer() throws SQLException {
         List<User> list = new ArrayList<>();
         try (Connection c = DatabaseConnection.getConnection();
-             PreparedStatement p = c.prepareStatement("SELECT * FROM users WHERE role<>'ADMIN' ORDER BY nama");
-             ResultSet r = p.executeQuery()) {
+            PreparedStatement p = c.prepareStatement("SELECT * FROM users WHERE role<>'ADMIN' ORDER BY nama");
+            ResultSet r = p.executeQuery()) {
             while (r.next()) list.add(map(r));
         }
         return list;
