@@ -1,7 +1,21 @@
 package view;
 
+import DAO.KamarDAO;
+import DAO.KolamDAO;
+import DAO.MejaRestoranDAO;
+import DAO.ReservasiDAO;
 import DAO.UserDAO;
+import model.*;
+import thread.ReservationCleanupThread;
+import util.FormatUtil;
+
+import javax.swing.*;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -9,32 +23,34 @@ import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
-import javax.swing.*;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
-import javax.swing.table.DefaultTableModel;
-import model.*;
-import util.FormatUtil;
 
 /**
- * Dashboard utama customer Roomify dengan form pemesanan
- * Kamar, Resto, Kolam (beserta Add-On dan kalkulasi otomatis), serta Riwayat.
+ * Dashboard utama customer Roomify dengan kalkulasi harga otomatis
+ * (Dasar + Add-On - Diskon Member 15%), integrasi ReservasiDAO (jalur QR 2 menit
+ * & Bayar Check-In), serta tombol Upgrade Member pada profil.
  */
 public class CustomerDashboardFrame extends JFrame {
     private final UserDAO userDAO = new UserDAO();
-    private User currentUser;
+    private final KamarDAO kamarDAO = new KamarDAO();
+    private final MejaRestoranDAO mejaDAO = new MejaRestoranDAO();
+    private final KolamDAO kolamDAO = new KolamDAO();
+    private final ReservasiDAO reservasiDAO = new ReservasiDAO();
 
-    // Data master & tampilan (siap diisi dari DAO pada integrasi Hari 3)
-    private List<Kamar> semuaKamar = new ArrayList<>();
+    private User currentUser;
+    private ReservationCleanupThread cleanupThread;
+
+    // Data tampilan (indeks baris tabel = indeks list tampil)
+    private List<Kamar> semuaKamarPreview = new ArrayList<>();
     private List<Kamar> kamarTampil = new ArrayList<>();
-    private List<MejaRestoran> semuaMeja = new ArrayList<>();
+    private List<MejaRestoran> semuaMejaPreview = new ArrayList<>();
     private List<MejaRestoran> mejaTampil = new ArrayList<>();
-    private List<SesiKolam> semuaKolam = new ArrayList<>();
+    private List<SesiKolam> semuaKolamPreview = new ArrayList<>();
     private List<SesiKolam> kolamTampil = new ArrayList<>();
+    private List<Integer> kuotaKolamTampil = new ArrayList<>();
     private List<Reservasi> daftarRiwayat = new ArrayList<>();
     private List<Reservasi> riwayatTampil = new ArrayList<>();
 
-    // Header
+    // Header / Profil
     private JLabel lblUserInfo;
     private JLabel lblRoleBadge;
     private JButton btnUpgradeMember;
@@ -56,9 +72,7 @@ public class CustomerDashboardFrame extends JFrame {
     private JCheckBox chkSarapan;
     private JSpinner spnSarapan;
     private JComboBox<MetodeBayar> cmbMetodeKamar;
-    private JLabel lblSubtotalKamar;
-    private JLabel lblDiskonKamar;
-    private JLabel lblTotalKamar;
+    private JLabel lblDasarKamar, lblAddOnKamar, lblJudulDiskonKamar, lblDiskonKamar, lblTotalKamar;
     private JButton btnPesanKamar;
 
     // Tab Resto
@@ -70,9 +84,7 @@ public class CustomerDashboardFrame extends JFrame {
     private DefaultTableModel modelResto;
     private JLabel lblPilihanResto;
     private JComboBox<MetodeBayar> cmbMetodeResto;
-    private JLabel lblSubtotalResto;
-    private JLabel lblDiskonResto;
-    private JLabel lblTotalResto;
+    private JLabel lblDasarResto, lblAddOnResto, lblJudulDiskonResto, lblDiskonResto, lblTotalResto;
     private JButton btnPesanResto;
 
     // Tab Kolam
@@ -85,9 +97,7 @@ public class CustomerDashboardFrame extends JFrame {
     private JCheckBox chkHanduk;
     private JSpinner spnHanduk;
     private JComboBox<MetodeBayar> cmbMetodeKolam;
-    private JLabel lblSubtotalKolam;
-    private JLabel lblDiskonKolam;
-    private JLabel lblTotalKolam;
+    private JLabel lblDasarKolam, lblAddOnKolam, lblJudulDiskonKolam, lblDiskonKolam, lblTotalKolam;
     private JButton btnPesanKolam;
 
     // Tab Riwayat
@@ -108,12 +118,35 @@ public class CustomerDashboardFrame extends JFrame {
         this.currentUser = user != null ? user : new CustomerReguler(0, "tamu", "Tamu Preview", "-");
         setTitle("Roomify - Dashboard Customer");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(1080, 680);
-        setMinimumSize(new Dimension(920, 600));
+        setSize(1100, 700);
+        setMinimumSize(new Dimension(940, 620));
         setLocationRelativeTo(null);
 
         initComponents();
         muatDataAwal();
+        mulaiCleanupThread();
+    }
+
+    private boolean isModeDatabase() {
+        return currentUser.getId() > 0;
+    }
+
+    private void mulaiCleanupThread() {
+        if (!isModeDatabase()) return;
+        cleanupThread = new ReservationCleanupThread(() -> SwingUtilities.invokeLater(this::muatRiwayat));
+        cleanupThread.start();
+    }
+
+    private void hentikanCleanupThread() {
+        if (cleanupThread != null) {
+            cleanupThread.interrupt();
+        }
+    }
+
+    @Override
+    public void dispose() {
+        hentikanCleanupThread();
+        super.dispose();
     }
 
     private void initComponents() {
@@ -134,6 +167,7 @@ public class CustomerDashboardFrame extends JFrame {
 
         root.add(tabPane, BorderLayout.CENTER);
         setContentPane(root);
+        perbaruiHeaderProfil();
         initListeners();
     }
 
@@ -160,7 +194,9 @@ public class CustomerDashboardFrame extends JFrame {
         JPanel rightBox = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 4));
         rightBox.setOpaque(false);
 
-        lblUserInfo = new JLabel(currentUser.getNama() + " (@" + currentUser.getUsername() + ")");
+        String hp = currentUser.getNoHp() != null && !currentUser.getNoHp().isEmpty()
+                ? " • " + currentUser.getNoHp() : "";
+        lblUserInfo = new JLabel(currentUser.getNama() + " (@" + currentUser.getUsername() + ")" + hp);
         lblUserInfo.setFont(UiTheme.FONT_BODY_BOLD);
         lblUserInfo.setForeground(Color.WHITE);
 
@@ -171,9 +207,8 @@ public class CustomerDashboardFrame extends JFrame {
         lblRoleBadge.setBorder(BorderFactory.createEmptyBorder(4, 10, 4, 10));
 
         btnUpgradeMember = UiTheme.createAccentButton("Upgrade Member");
+        btnUpgradeMember.setToolTipText("Upgrade ke Member untuk menikmati diskon 15% di seluruh layanan");
         btnLogout = UiTheme.createSecondaryButton("Keluar");
-
-        perbaruiHeaderRole();
 
         rightBox.add(lblUserInfo);
         rightBox.add(lblRoleBadge);
@@ -185,11 +220,16 @@ public class CustomerDashboardFrame extends JFrame {
         return header;
     }
 
-    private void perbaruiHeaderRole() {
+    private void perbaruiHeaderProfil() {
         boolean isMember = "MEMBER".equals(currentUser.getRole());
         lblRoleBadge.setText(isMember ? "MEMBER (Diskon 15%)" : "REGULER");
         lblRoleBadge.setBackground(isMember ? UiTheme.ACCENT : new Color(51, 65, 85));
         btnUpgradeMember.setVisible(!isMember);
+
+        String judulDiskon = isMember ? "Diskon Member (15%)" : "Diskon (0%)";
+        if (lblJudulDiskonKamar != null) lblJudulDiskonKamar.setText(judulDiskon);
+        if (lblJudulDiskonResto != null) lblJudulDiskonResto.setText(judulDiskon);
+        if (lblJudulDiskonKolam != null) lblJudulDiskonKolam.setText(judulDiskon);
     }
 
     private JPanel createKamarTab() {
@@ -237,7 +277,9 @@ public class CustomerDashboardFrame extends JFrame {
 
         lblPilihanKamar = new JLabel("Belum ada kamar dipilih");
         cmbMetodeKamar = new JComboBox<>(MetodeBayar.values());
-        lblSubtotalKamar = new JLabel(FormatUtil.rupiah(0));
+        lblDasarKamar = new JLabel(FormatUtil.rupiah(0));
+        lblAddOnKamar = new JLabel(FormatUtil.rupiah(0));
+        lblJudulDiskonKamar = new JLabel();
         lblDiskonKamar = new JLabel(FormatUtil.rupiah(0));
         lblTotalKamar = new JLabel(FormatUtil.rupiah(0));
         btnPesanKamar = UiTheme.createAccentButton("Pesan Kamar");
@@ -247,7 +289,9 @@ public class CustomerDashboardFrame extends JFrame {
                 lblPilihanKamar,
                 addOnPanel,
                 cmbMetodeKamar,
-                lblSubtotalKamar,
+                lblDasarKamar,
+                lblAddOnKamar,
+                lblJudulDiskonKamar,
                 lblDiskonKamar,
                 lblTotalKamar,
                 btnPesanKamar
@@ -281,7 +325,9 @@ public class CustomerDashboardFrame extends JFrame {
 
         lblPilihanResto = new JLabel("Belum ada meja dipilih");
         cmbMetodeResto = new JComboBox<>(MetodeBayar.values());
-        lblSubtotalResto = new JLabel(FormatUtil.rupiah(0));
+        lblDasarResto = new JLabel(FormatUtil.rupiah(0));
+        lblAddOnResto = new JLabel(FormatUtil.rupiah(0));
+        lblJudulDiskonResto = new JLabel();
         lblDiskonResto = new JLabel(FormatUtil.rupiah(0));
         lblTotalResto = new JLabel(FormatUtil.rupiah(0));
         btnPesanResto = UiTheme.createAccentButton("Pesan Meja Resto");
@@ -291,7 +337,9 @@ public class CustomerDashboardFrame extends JFrame {
                 lblPilihanResto,
                 null,
                 cmbMetodeResto,
-                lblSubtotalResto,
+                lblDasarResto,
+                lblAddOnResto,
+                lblJudulDiskonResto,
                 lblDiskonResto,
                 lblTotalResto,
                 btnPesanResto
@@ -334,7 +382,9 @@ public class CustomerDashboardFrame extends JFrame {
 
         lblPilihanKolam = new JLabel("Belum ada sesi dipilih");
         cmbMetodeKolam = new JComboBox<>(MetodeBayar.values());
-        lblSubtotalKolam = new JLabel(FormatUtil.rupiah(0));
+        lblDasarKolam = new JLabel(FormatUtil.rupiah(0));
+        lblAddOnKolam = new JLabel(FormatUtil.rupiah(0));
+        lblJudulDiskonKolam = new JLabel();
         lblDiskonKolam = new JLabel(FormatUtil.rupiah(0));
         lblTotalKolam = new JLabel(FormatUtil.rupiah(0));
         btnPesanKolam = UiTheme.createAccentButton("Pesan Sesi Kolam");
@@ -344,7 +394,9 @@ public class CustomerDashboardFrame extends JFrame {
                 lblPilihanKolam,
                 addOnPanel,
                 cmbMetodeKolam,
-                lblSubtotalKolam,
+                lblDasarKolam,
+                lblAddOnKolam,
+                lblJudulDiskonKolam,
                 lblDiskonKolam,
                 lblTotalKolam,
                 btnPesanKolam
@@ -389,7 +441,7 @@ public class CustomerDashboardFrame extends JFrame {
         actionBar.setBorder(UiTheme.createCardBorder());
 
         btnLihatBukti = UiTheme.createPrimaryButton("Lihat Booking Pass");
-        btnBayarQR = UiTheme.createAccentButton("Konfirmasi Bayar QR");
+        btnBayarQR = UiTheme.createAccentButton("Bayar QR (2 Menit)");
         btnBatalkan = UiTheme.createDangerButton("Batalkan Reservasi");
 
         actionBar.add(btnLihatBukti);
@@ -455,7 +507,9 @@ public class CustomerDashboardFrame extends JFrame {
             JLabel lblSelectedItem,
             JPanel extraSection,
             JComboBox<MetodeBayar> cmbMetode,
-            JLabel lblSubtotal,
+            JLabel lblDasar,
+            JLabel lblAddOn,
+            JLabel lblJudulDiskon,
             JLabel lblDiskon,
             JLabel lblTotal,
             JButton btnSubmit
@@ -463,7 +517,7 @@ public class CustomerDashboardFrame extends JFrame {
         JPanel card = new JPanel(new BorderLayout(0, 12));
         card.setBackground(UiTheme.CARD_BG);
         card.setBorder(UiTheme.createCardBorder());
-        card.setPreferredSize(new Dimension(320, 0));
+        card.setPreferredSize(new Dimension(330, 0));
 
         JLabel lblTitle = new JLabel(title);
         lblTitle.setFont(UiTheme.FONT_SECTION);
@@ -491,7 +545,7 @@ public class CustomerDashboardFrame extends JFrame {
             body.add(Box.createVerticalStrut(10));
         }
 
-        JLabel lblMetode = new JLabel("Metode Pembayaran");
+        JLabel lblMetode = new JLabel("Metode Pembayaran (QR / Bayar Check-In)");
         lblMetode.setFont(UiTheme.FONT_SMALL);
         lblMetode.setForeground(UiTheme.TEXT_MUTED);
         lblMetode.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -504,18 +558,19 @@ public class CustomerDashboardFrame extends JFrame {
         body.add(cmbMetode);
         body.add(Box.createVerticalStrut(14));
 
-        JPanel priceGrid = new JPanel(new GridLayout(3, 2, 6, 6));
+        JPanel priceGrid = new JPanel(new GridLayout(4, 2, 6, 6));
         priceGrid.setBackground(UiTheme.BG_LIGHT);
         priceGrid.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(UiTheme.BORDER),
                 BorderFactory.createEmptyBorder(10, 10, 10, 10)
         ));
         priceGrid.setAlignmentX(Component.LEFT_ALIGNMENT);
-        priceGrid.setMaximumSize(new Dimension(Integer.MAX_VALUE, 96));
+        priceGrid.setMaximumSize(new Dimension(Integer.MAX_VALUE, 124));
 
-        addPriceRow(priceGrid, "Subtotal", lblSubtotal, UiTheme.FONT_BODY, UiTheme.TEXT_PRIMARY);
-        addPriceRow(priceGrid, "Diskon", lblDiskon, UiTheme.FONT_BODY, UiTheme.SUCCESS);
-        addPriceRow(priceGrid, "Total", lblTotal, UiTheme.FONT_BODY_BOLD, UiTheme.PRIMARY);
+        addPriceRow(priceGrid, new JLabel("Harga Dasar"), lblDasar, UiTheme.FONT_BODY, UiTheme.TEXT_PRIMARY);
+        addPriceRow(priceGrid, new JLabel("Add-On"), lblAddOn, UiTheme.FONT_BODY, UiTheme.TEXT_PRIMARY);
+        addPriceRow(priceGrid, lblJudulDiskon, lblDiskon, UiTheme.FONT_BODY, UiTheme.SUCCESS);
+        addPriceRow(priceGrid, new JLabel("Total"), lblTotal, UiTheme.FONT_BODY_BOLD, UiTheme.PRIMARY);
 
         body.add(priceGrid);
         card.add(body, BorderLayout.CENTER);
@@ -523,16 +578,15 @@ public class CustomerDashboardFrame extends JFrame {
         return card;
     }
 
-    private void addPriceRow(JPanel grid, String title, JLabel valueLabel, Font font, Color color) {
-        JLabel lblKey = new JLabel(title);
-        lblKey.setFont(font);
-        lblKey.setForeground(UiTheme.TEXT_MUTED);
+    private void addPriceRow(JPanel grid, JLabel keyLabel, JLabel valueLabel, Font font, Color color) {
+        keyLabel.setFont(font);
+        keyLabel.setForeground(UiTheme.TEXT_MUTED);
 
         valueLabel.setFont(font);
         valueLabel.setForeground(color);
         valueLabel.setHorizontalAlignment(SwingConstants.RIGHT);
 
-        grid.add(lblKey);
+        grid.add(keyLabel);
         grid.add(valueLabel);
     }
 
@@ -545,56 +599,67 @@ public class CustomerDashboardFrame extends JFrame {
         };
     }
 
-    // Data Awal & Setter untuk Integrasi DAO
+    // ---------- Muat Data Awal (DAO vs Mode Preview) ----------
 
     private void muatDataAwal() {
-        List<Kamar> defaultKamar = new ArrayList<>();
-        defaultKamar.add(new Kamar(1, "101", "Standard", 350000, 2));
-        defaultKamar.add(new Kamar(2, "102", "Standard", 350000, 2));
-        defaultKamar.add(new Kamar(3, "201", "Deluxe", 550000, 3));
-        defaultKamar.add(new Kamar(4, "202", "Deluxe", 550000, 3));
-        defaultKamar.add(new Kamar(5, "301", "Suite", 950000, 4));
-        defaultKamar.add(new Kamar(6, "302", "Family Suite", 1250000, 6));
-        setDaftarKamar(defaultKamar);
+        isiDataPreview();
+        if (isModeDatabase()) {
+            filterKamar(false);
+            filterMeja(false);
+            filterKolam(false);
+            muatRiwayat();
+        } else {
+            terapkanFilterKamarPreview();
+            terapkanFilterMejaPreview();
+            terapkanFilterKolamPreview();
+            tampilkanRiwayatKeTabel();
+        }
+    }
 
-        List<MejaRestoran> defaultMeja = new ArrayList<>();
-        defaultMeja.add(new MejaRestoran(1, "M-01", 2, 50000));
-        defaultMeja.add(new MejaRestoran(2, "M-02", 4, 75000));
-        defaultMeja.add(new MejaRestoran(3, "M-03", 4, 75000));
-        defaultMeja.add(new MejaRestoran(4, "M-04", 6, 100000));
-        defaultMeja.add(new MejaRestoran(5, "M-05", 8, 150000));
-        setDaftarMeja(defaultMeja);
+    private void isiDataPreview() {
+        semuaKamarPreview = new ArrayList<>();
+        semuaKamarPreview.add(new Kamar(1, "101", "Standard", 350000, 2));
+        semuaKamarPreview.add(new Kamar(2, "102", "Standard", 350000, 2));
+        semuaKamarPreview.add(new Kamar(3, "201", "Deluxe", 550000, 3));
+        semuaKamarPreview.add(new Kamar(4, "202", "Deluxe", 550000, 3));
+        semuaKamarPreview.add(new Kamar(5, "301", "Suite", 950000, 4));
+        semuaKamarPreview.add(new Kamar(6, "302", "Family Suite", 1250000, 6));
 
-        List<SesiKolam> defaultKolam = new ArrayList<>();
-        defaultKolam.add(new SesiKolam(1, "Sesi Pagi", LocalTime.of(7, 0), LocalTime.of(10, 0), 50000, 25));
-        defaultKolam.add(new SesiKolam(2, "Sesi Siang", LocalTime.of(11, 0), LocalTime.of(14, 0), 60000, 25));
-        defaultKolam.add(new SesiKolam(3, "Sesi Sore", LocalTime.of(15, 0), LocalTime.of(18, 0), 75000, 30));
-        setDaftarKolam(defaultKolam);
+        semuaMejaPreview = new ArrayList<>();
+        semuaMejaPreview.add(new MejaRestoran(1, "M-01", 2, 50000));
+        semuaMejaPreview.add(new MejaRestoran(2, "M-02", 4, 75000));
+        semuaMejaPreview.add(new MejaRestoran(3, "M-03", 4, 75000));
+        semuaMejaPreview.add(new MejaRestoran(4, "M-04", 6, 100000));
+        semuaMejaPreview.add(new MejaRestoran(5, "M-05", 8, 150000));
 
-        refreshRiwayat();
+        semuaKolamPreview = new ArrayList<>();
+        semuaKolamPreview.add(new SesiKolam(1, "Sesi Pagi", LocalTime.of(7, 0), LocalTime.of(10, 0), 50000, 25));
+        semuaKolamPreview.add(new SesiKolam(2, "Sesi Siang", LocalTime.of(11, 0), LocalTime.of(14, 0), 60000, 25));
+        semuaKolamPreview.add(new SesiKolam(3, "Sesi Sore", LocalTime.of(15, 0), LocalTime.of(18, 0), 75000, 30));
     }
 
     public void setDaftarKamar(List<Kamar> daftar) {
-        semuaKamar = daftar != null ? new ArrayList<>(daftar) : new ArrayList<>();
-        filterKamar(false);
+        semuaKamarPreview = daftar != null ? new ArrayList<>(daftar) : new ArrayList<>();
+        terapkanFilterKamarPreview();
     }
 
     public void setDaftarMeja(List<MejaRestoran> daftar) {
-        semuaMeja = daftar != null ? new ArrayList<>(daftar) : new ArrayList<>();
-        filterMeja(false);
+        semuaMejaPreview = daftar != null ? new ArrayList<>(daftar) : new ArrayList<>();
+        terapkanFilterMejaPreview();
     }
 
     public void setDaftarKolam(List<SesiKolam> daftar) {
-        semuaKolam = daftar != null ? new ArrayList<>(daftar) : new ArrayList<>();
-        filterKolam(false);
+        semuaKolamPreview = daftar != null ? new ArrayList<>(daftar) : new ArrayList<>();
+        terapkanFilterKolamPreview();
     }
 
     public void setDaftarRiwayat(List<Reservasi> daftar) {
         daftarRiwayat = daftar != null ? new ArrayList<>(daftar) : new ArrayList<>();
-        refreshRiwayat();
+        tampilkanRiwayatKeTabel();
     }
 
-    //  Filter Layanan 
+    // ---------- Filter Layanan ----------
+
     private void filterKamar(boolean validasiPesan) {
         LocalDate checkIn = parseTanggal(txtCheckIn.getText());
         LocalDate checkOut = parseTanggal(txtCheckOut.getText());
@@ -604,10 +669,36 @@ public class CustomerDashboardFrame extends JFrame {
             }
             return;
         }
+        if (!isModeDatabase()) {
+            terapkanFilterKamarPreview();
+            return;
+        }
+
+        try {
+            List<Kamar> tersedia = kamarDAO.getTersedia(checkIn, checkOut);
+            int tamu = (int) spnTamuKamar.getValue();
+            kamarTampil.clear();
+            modelKamar.setRowCount(0);
+            for (Kamar k : tersedia) {
+                if (k.getKapasitas() >= tamu) {
+                    kamarTampil.add(k);
+                    modelKamar.addRow(new Object[]{
+                            k.getId(), k.getNomor(), k.getTipe(),
+                            k.getKapasitas() + " orang", FormatUtil.rupiah(k.getHarga()), "Tersedia"
+                    });
+                }
+            }
+            hitungRingkasanKamar();
+        } catch (SQLException ex) {
+            tampilkanErrorDb(ex);
+        }
+    }
+
+    private void terapkanFilterKamarPreview() {
         int tamu = (int) spnTamuKamar.getValue();
         kamarTampil.clear();
         modelKamar.setRowCount(0);
-        for (Kamar k : semuaKamar) {
+        for (Kamar k : semuaKamarPreview) {
             if (k.getKapasitas() >= tamu) {
                 kamarTampil.add(k);
                 modelKamar.addRow(new Object[]{
@@ -627,10 +718,37 @@ public class CustomerDashboardFrame extends JFrame {
             }
             return;
         }
+        if (!isModeDatabase()) {
+            terapkanFilterMejaPreview();
+            return;
+        }
+
+        try {
+            LocalTime jam = LocalTime.parse((String) cmbJamResto.getSelectedItem());
+            List<MejaRestoran> tersedia = mejaDAO.getTersedia(tanggal, jam);
+            int tamu = (int) spnTamuResto.getValue();
+            mejaTampil.clear();
+            modelResto.setRowCount(0);
+            for (MejaRestoran m : tersedia) {
+                if (m.getKapasitas() >= tamu) {
+                    mejaTampil.add(m);
+                    modelResto.addRow(new Object[]{
+                            m.getId(), m.getNomor(), m.getKapasitas() + " orang",
+                            FormatUtil.rupiah(m.getBiaya()), "Tersedia"
+                    });
+                }
+            }
+            hitungRingkasanResto();
+        } catch (SQLException ex) {
+            tampilkanErrorDb(ex);
+        }
+    }
+
+    private void terapkanFilterMejaPreview() {
         int tamu = (int) spnTamuResto.getValue();
         mejaTampil.clear();
         modelResto.setRowCount(0);
-        for (MejaRestoran m : semuaMeja) {
+        for (MejaRestoran m : semuaMejaPreview) {
             if (m.getKapasitas() >= tamu) {
                 mejaTampil.add(m);
                 modelResto.addRow(new Object[]{
@@ -650,12 +768,43 @@ public class CustomerDashboardFrame extends JFrame {
             }
             return;
         }
+        if (!isModeDatabase()) {
+            terapkanFilterKolamPreview();
+            return;
+        }
+
+        try {
+            List<SesiKolam> semua = kolamDAO.getAll();
+            int tamu = (int) spnTamuKolam.getValue();
+            kolamTampil.clear();
+            kuotaKolamTampil.clear();
+            modelKolam.setRowCount(0);
+            for (SesiKolam s : semua) {
+                int sisaKuota = kolamDAO.getSisaKuota(s.getId(), tanggal);
+                if (sisaKuota >= tamu) {
+                    kolamTampil.add(s);
+                    kuotaKolamTampil.add(sisaKuota);
+                    modelKolam.addRow(new Object[]{
+                            s.getId(), s.getNama(), s.getJamMulai(), s.getJamSelesai(),
+                            sisaKuota + " orang", FormatUtil.rupiah(s.getHarga())
+                    });
+                }
+            }
+            hitungRingkasanKolam();
+        } catch (SQLException ex) {
+            tampilkanErrorDb(ex);
+        }
+    }
+
+    private void terapkanFilterKolamPreview() {
         int tamu = (int) spnTamuKolam.getValue();
         kolamTampil.clear();
+        kuotaKolamTampil.clear();
         modelKolam.setRowCount(0);
-        for (SesiKolam s : semuaKolam) {
+        for (SesiKolam s : semuaKolamPreview) {
             if (s.getKuota() >= tamu) {
                 kolamTampil.add(s);
+                kuotaKolamTampil.add(s.getKuota());
                 modelKolam.addRow(new Object[]{
                         s.getId(), s.getNama(), s.getJamMulai(), s.getJamSelesai(),
                         s.getKuota() + " orang", FormatUtil.rupiah(s.getHarga())
@@ -665,7 +814,7 @@ public class CustomerDashboardFrame extends JFrame {
         hitungRingkasanKolam();
     }
 
-    // ---------- Kalkulasi & Pembentukan Model Reservasi ----------
+    // ---------- Kalkulasi Otomatis (Dasar + Add-On - Diskon Member 15%) ----------
 
     private Kamar getKamarTerpilih() {
         int row = tblKamar.getSelectedRow();
@@ -747,6 +896,7 @@ public class CustomerDashboardFrame extends JFrame {
     }
 
     private ReservasiKolam buatReservasiKolam(boolean validasiKetat) {
+        int row = tblKolam.getSelectedRow();
         SesiKolam sesi = getKolamTerpilih();
         if (sesi == null) {
             if (validasiKetat) peringatan("Pilih sesi kolam dari tabel terlebih dahulu.");
@@ -764,8 +914,9 @@ public class CustomerDashboardFrame extends JFrame {
         }
 
         int tamu = (int) spnTamuKolam.getValue();
-        if (validasiKetat && tamu > sesi.getKuota()) {
-            peringatan("Jumlah orang melebihi kuota sesi (" + sesi.getKuota() + " orang).");
+        int sisaKuota = row >= 0 && row < kuotaKolamTampil.size() ? kuotaKolamTampil.get(row) : sesi.getKuota();
+        if (validasiKetat && tamu > sisaKuota) {
+            peringatan("Jumlah orang melebihi sisa kuota sesi (" + sisaKuota + " orang).");
             return null;
         }
 
@@ -782,12 +933,12 @@ public class CustomerDashboardFrame extends JFrame {
         ReservasiKamar r = buatReservasiKamar(false);
         if (kamar == null || r == null) {
             lblPilihanKamar.setText(kamar == null ? "Belum ada kamar dipilih" : kamar.toString());
-            perbaruiLabelHarga(null, lblSubtotalKamar, lblDiskonKamar, lblTotalKamar);
+            perbaruiLabelHarga(null, lblDasarKamar, lblAddOnKamar, lblDiskonKamar, lblTotalKamar);
             return;
         }
         long malam = ChronoUnit.DAYS.between(r.getTanggalMulai(), r.getTanggalSelesai());
         lblPilihanKamar.setText("Kamar " + kamar + " (" + malam + " malam)");
-        perbaruiLabelHarga(r, lblSubtotalKamar, lblDiskonKamar, lblTotalKamar);
+        perbaruiLabelHarga(r, lblDasarKamar, lblAddOnKamar, lblDiskonKamar, lblTotalKamar);
     }
 
     private void hitungRingkasanResto() {
@@ -795,11 +946,11 @@ public class CustomerDashboardFrame extends JFrame {
         ReservasiResto r = buatReservasiResto(false);
         if (meja == null || r == null) {
             lblPilihanResto.setText(meja == null ? "Belum ada meja dipilih" : "Meja " + meja);
-            perbaruiLabelHarga(null, lblSubtotalResto, lblDiskonResto, lblTotalResto);
+            perbaruiLabelHarga(null, lblDasarResto, lblAddOnResto, lblDiskonResto, lblTotalResto);
             return;
         }
         lblPilihanResto.setText("Meja " + meja + " @ " + r.getJam());
-        perbaruiLabelHarga(r, lblSubtotalResto, lblDiskonResto, lblTotalResto);
+        perbaruiLabelHarga(r, lblDasarResto, lblAddOnResto, lblDiskonResto, lblTotalResto);
     }
 
     private void hitungRingkasanKolam() {
@@ -807,11 +958,11 @@ public class CustomerDashboardFrame extends JFrame {
         ReservasiKolam r = buatReservasiKolam(false);
         if (sesi == null || r == null) {
             lblPilihanKolam.setText(sesi == null ? "Belum ada sesi dipilih" : sesi.getNama());
-            perbaruiLabelHarga(null, lblSubtotalKolam, lblDiskonKolam, lblTotalKolam);
+            perbaruiLabelHarga(null, lblDasarKolam, lblAddOnKolam, lblDiskonKolam, lblTotalKolam);
             return;
         }
         lblPilihanKolam.setText(sesi.getNama() + " (" + r.getJumlahOrang() + " orang)");
-        perbaruiLabelHarga(r, lblSubtotalKolam, lblDiskonKolam, lblTotalKolam);
+        perbaruiLabelHarga(r, lblDasarKolam, lblAddOnKolam, lblDiskonKolam, lblTotalKolam);
     }
 
     private void hitungUlangSemua() {
@@ -820,22 +971,31 @@ public class CustomerDashboardFrame extends JFrame {
         hitungRingkasanKolam();
     }
 
-    private void perbaruiLabelHarga(Reservasi r, JLabel lblSubtotal, JLabel lblDiskon, JLabel lblTotal) {
+    private void perbaruiLabelHarga(Reservasi r, JLabel lblDasar, JLabel lblAddOn, JLabel lblDiskon, JLabel lblTotal) {
         if (r == null) {
-            lblSubtotal.setText(FormatUtil.rupiah(0));
+            lblDasar.setText(FormatUtil.rupiah(0));
+            lblAddOn.setText(FormatUtil.rupiah(0));
             lblDiskon.setText(FormatUtil.rupiah(0));
             lblTotal.setText(FormatUtil.rupiah(0));
             return;
         }
-        lblSubtotal.setText(FormatUtil.rupiah(r.hitungSubtotal()));
+        double dasar = r.hitungHargaDasar();
+        double addOn = r.hitungSubtotal() - dasar;
+        lblDasar.setText(FormatUtil.rupiah(dasar));
+        lblAddOn.setText(FormatUtil.rupiah(addOn));
         lblDiskon.setText("- " + FormatUtil.rupiah(r.hitungDiskon()));
         lblTotal.setText(FormatUtil.rupiah(r.hitungTotal()));
     }
 
-    // ---------- Submit Pemesanan & Riwayat ----------
+    // ---------- Submit Pemesanan (Jalur QR 2 Menit & Bayar Check-In) ----------
 
     private void prosesPesan(Reservasi r, String namaPilihan) {
         if (r == null) return;
+
+        String infoJalur = r.getMetode() == MetodeBayar.QR
+                ? "QRIS (batas waktu pembayaran 2 menit)"
+                : "Bayar di Tempat saat Check-In";
+
         StringBuilder pesan = new StringBuilder();
         pesan.append("Konfirmasi Pemesanan ").append(r.getJenis()).append("\n")
                 .append("Layanan : ").append(namaPilihan).append("\n")
@@ -854,19 +1014,65 @@ public class CustomerDashboardFrame extends JFrame {
                 pesan.append(a.getNama()).append(" x").append(a.getJumlah());
             }
         }
-        pesan.append("\nMetode  : ").append(r.getMetode())
+        pesan.append("\nMetode  : ").append(infoJalur)
                 .append("\nTotal   : ").append(FormatUtil.rupiah(r.hitungTotal()));
 
         int ok = JOptionPane.showConfirmDialog(this, pesan.toString(),
                 "Konfirmasi Reservasi", JOptionPane.YES_NO_OPTION);
         if (ok != JOptionPane.YES_OPTION) return;
 
-        daftarRiwayat.add(0, r);
-        refreshRiwayat();
-        new BookingPassDialog(this, r).setVisible(true);
+        try {
+            if (isModeDatabase()) {
+                reservasiDAO.simpan(r);
+                muatRiwayat();
+                segarkanKetersediaanTab(r.getJenis());
+            } else {
+                daftarRiwayat.add(0, r);
+                tampilkanRiwayatKeTabel();
+            }
+
+            if (r.getMetode() == MetodeBayar.QR) {
+                QRPaymentDialog qrDialog = new QRPaymentDialog(
+                        this, r, isModeDatabase() ? reservasiDAO : null, this::muatRiwayat);
+                qrDialog.setVisible(true);
+                if (qrDialog.isPembayaranTerkonfirmasi()) {
+                    new BookingPassDialog(this, r).setVisible(true);
+                }
+            } else {
+                new BookingPassDialog(this, r).setVisible(true);
+            }
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this,
+                    "Reservasi gagal disimpan:\n" + ex.getMessage(),
+                    "Pemesanan Gagal",
+                    JOptionPane.ERROR_MESSAGE);
+            segarkanKetersediaanTab(r.getJenis());
+        }
     }
 
-    private void refreshRiwayat() {
+    private void segarkanKetersediaanTab(String jenis) {
+        if ("KAMAR".equals(jenis)) filterKamar(false);
+        else if ("RESTO".equals(jenis)) filterMeja(false);
+        else if ("KOLAM".equals(jenis)) filterKolam(false);
+    }
+
+    // ---------- Riwayat & Aksi Customer ----------
+
+    private void muatRiwayat() {
+        if (isModeDatabase()) {
+            try {
+                reservasiDAO.expireKadaluarsa();
+                daftarRiwayat = reservasiDAO.findByCustomer(currentUser.getId());
+            } catch (SQLException ex) {
+                tampilkanErrorDb(ex);
+                return;
+            }
+        }
+        tampilkanRiwayatKeTabel();
+        perbaruiTombolRiwayat();
+    }
+
+    private void tampilkanRiwayatKeTabel() {
         String filterJenis = (String) cmbFilterJenis.getSelectedItem();
         String filterStatus = (String) cmbFilterStatus.getSelectedItem();
         riwayatTampil.clear();
@@ -893,11 +1099,68 @@ public class CustomerDashboardFrame extends JFrame {
 
     private Reservasi getRiwayatTerpilih() {
         int row = tblRiwayat.getSelectedRow();
-        if (row < 0 || row >= riwayatTampil.size()) {
-            peringatan("Pilih data reservasi pada tabel riwayat terlebih dahulu.");
-            return null;
+        return row < 0 || row >= riwayatTampil.size() ? null : riwayatTampil.get(row);
+    }
+
+    private void perbaruiTombolRiwayat() {
+        Reservasi r = getRiwayatTerpilih();
+        boolean ada = r != null;
+        btnLihatBukti.setEnabled(ada);
+        btnBayarQR.setEnabled(ada && r.getMetode() == MetodeBayar.QR
+                && r.getStatus() == StatusReservasi.MENUNGGU
+                && r.getStatusBayar() == StatusPembayaran.BELUM_BAYAR);
+        btnBatalkan.setEnabled(ada && (r.getStatus() == StatusReservasi.MENUNGGU
+                || r.getStatus() == StatusReservasi.DIKONFIRMASI));
+    }
+
+    private void bukaPembayaranQR() {
+        Reservasi r = getRiwayatTerpilih();
+        if (r == null) {
+            peringatan("Pilih reservasi pada tabel riwayat terlebih dahulu.");
+            return;
         }
-        return riwayatTampil.get(row);
+        if (r.getMetode() != MetodeBayar.QR || r.getStatus() != StatusReservasi.MENUNGGU
+                || r.getStatusBayar() != StatusPembayaran.BELUM_BAYAR) {
+            peringatan("Pembayaran QR hanya tersedia untuk reservasi QR berstatus MENUNGGU dan BELUM_BAYAR.");
+            return;
+        }
+        QRPaymentDialog qrDialog = new QRPaymentDialog(
+                this, r, isModeDatabase() ? reservasiDAO : null, this::muatRiwayat);
+        qrDialog.setVisible(true);
+        if (qrDialog.isPembayaranTerkonfirmasi()) {
+            new BookingPassDialog(this, r).setVisible(true);
+        }
+    }
+
+    private void batalkanReservasi() {
+        Reservasi r = getRiwayatTerpilih();
+        if (r == null) {
+            peringatan("Pilih reservasi pada tabel riwayat terlebih dahulu.");
+            return;
+        }
+        if (r.getStatus() != StatusReservasi.MENUNGGU && r.getStatus() != StatusReservasi.DIKONFIRMASI) {
+            peringatan("Hanya reservasi berstatus MENUNGGU atau DIKONFIRMASI yang dapat dibatalkan.");
+            return;
+        }
+        int ok = JOptionPane.showConfirmDialog(this,
+                "Batalkan reservasi " + r.getKodeBooking() + "?",
+                "Konfirmasi Pembatalan", JOptionPane.YES_NO_OPTION);
+        if (ok != JOptionPane.YES_OPTION) return;
+
+        try {
+            if (isModeDatabase()) {
+                if (!reservasiDAO.batal(r.getId())) {
+                    peringatan("Reservasi gagal dibatalkan (status mungkin sudah berubah).");
+                }
+                muatRiwayat();
+                segarkanKetersediaanTab(r.getJenis());
+            } else {
+                r.setStatus(StatusReservasi.BATAL);
+                tampilkanRiwayatKeTabel();
+            }
+        } catch (SQLException ex) {
+            tampilkanErrorDb(ex);
+        }
     }
 
     private void upgradeKeMember() {
@@ -909,7 +1172,7 @@ public class CustomerDashboardFrame extends JFrame {
                 JOptionPane.YES_NO_OPTION);
         if (konfirmasi != JOptionPane.YES_OPTION) return;
 
-        if (currentUser.getId() <= 0) {
+        if (!isModeDatabase()) {
             peringatan("Upgrade member hanya tersedia untuk akun yang login melalui database.");
             return;
         }
@@ -922,7 +1185,7 @@ public class CustomerDashboardFrame extends JFrame {
                         currentUser.getNama(),
                         currentUser.getNoHp()
                 );
-                perbaruiHeaderRole();
+                perbaruiHeaderProfil();
                 hitungUlangSemua();
                 JOptionPane.showMessageDialog(this,
                         "Selamat! Akun Anda kini berstatus MEMBER dengan diskon 15%.",
@@ -930,21 +1193,32 @@ public class CustomerDashboardFrame extends JFrame {
                         JOptionPane.INFORMATION_MESSAGE);
             }
         } catch (SQLException ex) {
-            JOptionPane.showMessageDialog(this,
-                    "Gagal memperbarui status member:\n" + ex.getMessage(),
-                    "Kesalahan Database",
-                    JOptionPane.ERROR_MESSAGE);
+            tampilkanErrorDb(ex);
         }
     }
 
     // ---------- Listeners & Helpers ----------
 
     private void initListeners() {
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent e) {
+                hentikanCleanupThread();
+            }
+        });
+
         btnLogout.addActionListener(e -> {
+            hentikanCleanupThread();
             new LoginFrame().setVisible(true);
             dispose();
         });
         btnUpgradeMember.addActionListener(e -> upgradeKeMember());
+
+        tabPane.addChangeListener(e -> {
+            if (tabPane.getSelectedIndex() == 3) {
+                muatRiwayat();
+            }
+        });
 
         // Kamar listeners
         btnCekKamar.addActionListener(e -> filterKamar(true));
@@ -1003,41 +1277,28 @@ public class CustomerDashboardFrame extends JFrame {
         });
 
         // Riwayat listeners
-        cmbFilterJenis.addActionListener(e -> refreshRiwayat());
-        cmbFilterStatus.addActionListener(e -> refreshRiwayat());
-        btnRefreshRiwayat.addActionListener(e -> refreshRiwayat());
+        cmbFilterJenis.addActionListener(e -> {
+            tampilkanRiwayatKeTabel();
+            perbaruiTombolRiwayat();
+        });
+        cmbFilterStatus.addActionListener(e -> {
+            tampilkanRiwayatKeTabel();
+            perbaruiTombolRiwayat();
+        });
+        tblRiwayat.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) perbaruiTombolRiwayat();
+        });
+        btnRefreshRiwayat.addActionListener(e -> muatRiwayat());
         btnLihatBukti.addActionListener(e -> {
             Reservasi r = getRiwayatTerpilih();
-            if (r != null) new BookingPassDialog(this, r).setVisible(true);
-        });
-        btnBayarQR.addActionListener(e -> {
-            Reservasi r = getRiwayatTerpilih();
-            if (r == null) return;
-            if (r.getMetode() != MetodeBayar.QR || r.getStatus() != StatusReservasi.MENUNGGU) {
-                peringatan("Konfirmasi QR hanya berlaku untuk reservasi QR berstatus MENUNGGU.");
-                return;
-            }
-            r.setStatusBayar(StatusPembayaran.MENUNGGU_VERIFIKASI);
-            refreshRiwayat();
-            JOptionPane.showMessageDialog(this,
-                    "Pembayaran QR ditandai MENUNGGU_VERIFIKASI untuk kode " + r.getKodeBooking() + ".",
-                    "Pembayaran QR", JOptionPane.INFORMATION_MESSAGE);
-        });
-        btnBatalkan.addActionListener(e -> {
-            Reservasi r = getRiwayatTerpilih();
-            if (r == null) return;
-            if (r.getStatus() != StatusReservasi.MENUNGGU && r.getStatus() != StatusReservasi.DIKONFIRMASI) {
-                peringatan("Hanya reservasi berstatus MENUNGGU atau DIKONFIRMASI yang dapat dibatalkan.");
-                return;
-            }
-            int ok = JOptionPane.showConfirmDialog(this,
-                    "Batalkan reservasi " + r.getKodeBooking() + "?",
-                    "Konfirmasi Pembatalan", JOptionPane.YES_NO_OPTION);
-            if (ok == JOptionPane.YES_OPTION) {
-                r.setStatus(StatusReservasi.BATAL);
-                refreshRiwayat();
+            if (r != null) {
+                new BookingPassDialog(this, r).setVisible(true);
+            } else {
+                peringatan("Pilih reservasi pada tabel riwayat terlebih dahulu.");
             }
         });
+        btnBayarQR.addActionListener(e -> bukaPembayaranQR());
+        btnBatalkan.addActionListener(e -> batalkanReservasi());
     }
 
     private void pasangListenerTeks(JTextField field, Runnable aksi) {
@@ -1058,6 +1319,13 @@ public class CustomerDashboardFrame extends JFrame {
 
     private void peringatan(String pesan) {
         JOptionPane.showMessageDialog(this, pesan, "Validasi", JOptionPane.WARNING_MESSAGE);
+    }
+
+    private void tampilkanErrorDb(SQLException ex) {
+        JOptionPane.showMessageDialog(this,
+                "Gagal mengakses database:\n" + ex.getMessage(),
+                "Kesalahan Database",
+                JOptionPane.ERROR_MESSAGE);
     }
 
     public User getCurrentUser() { return currentUser; }

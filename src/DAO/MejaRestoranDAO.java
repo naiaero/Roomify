@@ -8,7 +8,7 @@ import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 
-public class RestoranDAO {
+public class MejaRestoranDAO {
     public List<MejaRestoran> getAll() throws SQLException {
         return query("SELECT * FROM meja_restoran WHERE aktif ORDER BY nomor");
     }
