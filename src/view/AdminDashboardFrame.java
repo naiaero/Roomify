@@ -1,9 +1,9 @@
 package view;
 
 import DAO.KamarDAO;
-import DAO.MejaRestoranDAO;
+import DAO.RestoranDAO;
 import DAO.ReservasiDAO;
-import DAO.SesiKolamDAO;
+import DAO.KolamDAO;
 import DAO.UserDAO;
 import model.*;
 import util.FormatUtil;
@@ -24,8 +24,8 @@ public class AdminDashboardFrame extends JFrame {
     // DAO (dikelola Anggota 1) - GUI tidak boleh menulis SQL sendiri
     private final UserDAO userDAO = new UserDAO();
     private final KamarDAO kamarDAO = new KamarDAO();
-    private final MejaRestoranDAO mejaDAO = new MejaRestoranDAO();
-    private final SesiKolamDAO kolamDAO = new SesiKolamDAO();
+    private final RestoranDAO mejaDAO = new RestoranDAO();
+    private final KolamDAO kolamDAO = new KolamDAO();
     private final ReservasiDAO reservasiDAO = new ReservasiDAO();
 
     // Data yang sedang tampil: indeks baris tabel = indeks list
@@ -520,10 +520,9 @@ public class AdminDashboardFrame extends JFrame {
         Kamar k = bacaFormKamar(baru ? 0 : daftarKamar.get(baris).getId());
         if (k == null) return;
         try {
-            if (baru ? kamarDAO.tambah(k) : kamarDAO.ubah(k)) {
-                muatKamar();
-                kosongkanFormKamar();
-            }
+            if (baru) kamarDAO.tambah(k); else kamarDAO.ubah(k);
+            muatKamar();
+            kosongkanFormKamar();
         } catch (SQLIntegrityConstraintViolationException ex) {
             peringatan("Nomor kamar sudah dipakai.");
         } catch (SQLException ex) {
@@ -540,10 +539,9 @@ public class AdminDashboardFrame extends JFrame {
         Kamar k = daftarKamar.get(baris);
         if (!konfirmasi("Nonaktifkan kamar " + k.getNomor() + "?")) return;
         try {
-            if (kamarDAO.hapus(k.getId())) {
-                muatKamar();
-                kosongkanFormKamar();
-            }
+            kamarDAO.hapus(k.getId());
+            muatKamar();
+            kosongkanFormKamar();
         } catch (SQLException ex) {
             tampilkanErrorDb(ex);
         }
@@ -603,10 +601,9 @@ public class AdminDashboardFrame extends JFrame {
         MejaRestoran m = bacaFormMeja(baru ? 0 : daftarMeja.get(baris).getId());
         if (m == null) return;
         try {
-            if (baru ? mejaDAO.tambah(m) : mejaDAO.ubah(m)) {
-                muatMeja();
-                kosongkanFormMeja();
-            }
+            if (baru) mejaDAO.tambah(m); else mejaDAO.ubah(m);
+            muatMeja();
+            kosongkanFormMeja();
         } catch (SQLIntegrityConstraintViolationException ex) {
             peringatan("Nomor meja sudah dipakai.");
         } catch (SQLException ex) {
@@ -623,10 +620,9 @@ public class AdminDashboardFrame extends JFrame {
         MejaRestoran m = daftarMeja.get(baris);
         if (!konfirmasi("Nonaktifkan meja " + m.getNomor() + "?")) return;
         try {
-            if (mejaDAO.hapus(m.getId())) {
-                muatMeja();
-                kosongkanFormMeja();
-            }
+            mejaDAO.hapus(m.getId());
+            muatMeja();
+            kosongkanFormMeja();
         } catch (SQLException ex) {
             tampilkanErrorDb(ex);
         }
@@ -702,10 +698,9 @@ public class AdminDashboardFrame extends JFrame {
         SesiKolam s = bacaFormKolam(baru ? 0 : daftarKolam.get(baris).getId());
         if (s == null) return;
         try {
-            if (baru ? kolamDAO.tambah(s) : kolamDAO.ubah(s)) {
-                muatKolam();
-                kosongkanFormKolam();
-            }
+            if (baru) kolamDAO.tambah(s); else kolamDAO.ubah(s);
+            muatKolam();
+            kosongkanFormKolam();
         } catch (SQLException ex) {
             tampilkanErrorDb(ex);
         }
@@ -720,10 +715,9 @@ public class AdminDashboardFrame extends JFrame {
         SesiKolam s = daftarKolam.get(baris);
         if (!konfirmasi("Nonaktifkan sesi " + s.getNama() + "?")) return;
         try {
-            if (kolamDAO.hapus(s.getId())) {
-                muatKolam();
-                kosongkanFormKolam();
-            }
+            kolamDAO.hapus(s.getId());
+            muatKolam();
+            kosongkanFormKolam();
         } catch (SQLException ex) {
             tampilkanErrorDb(ex);
         }
@@ -773,9 +767,13 @@ public class AdminDashboardFrame extends JFrame {
         String jenis = (String) cmbFilterJenis.getSelectedItem();
         String status = (String) cmbFilterStatus.getSelectedItem();
         try {
-            daftarReservasi = reservasiDAO.getSemua(
-                    "Semua".equals(jenis) ? null : jenis,
-                    "Semua".equals(status) ? null : status);
+            List<Reservasi> hasil = new ArrayList<>();
+            for (Reservasi r : reservasiDAO.findAll()) {
+                boolean cocokJenis = "Semua".equals(jenis) || r.getJenis().equals(jenis);
+                boolean cocokStatus = "Semua".equals(status) || r.getStatus().name().equals(status);
+                if (cocokJenis && cocokStatus) hasil.add(r);
+            }
+            daftarReservasi = hasil;
             modelReservasi.setRowCount(0);
             for (Reservasi r : daftarReservasi) {
                 modelReservasi.addRow(new Object[]{
@@ -861,9 +859,9 @@ public class AdminDashboardFrame extends JFrame {
             if (!e.getValueIsAdjusting()) perbaruiTombolAksi();
         });
         btnVerifikasiQR.addActionListener(e ->
-                prosesReservasi(reservasiDAO::verifikasiQR, "Pembayaran QR terverifikasi."));
+                prosesReservasi(reservasiDAO::verifikasiBayarQR, "Pembayaran QR terverifikasi."));
         btnPelunasan.addActionListener(e ->
-                prosesReservasi(reservasiDAO::pelunasanOnSite, "Pembayaran di tempat dilunasi."));
+                prosesReservasi(reservasiDAO::lunasiDiTempat, "Pembayaran di tempat dilunasi."));
         btnCheckIn.addActionListener(e ->
                 prosesReservasi(reservasiDAO::checkIn, "Check-In berhasil."));
         btnCheckOut.addActionListener(e ->
