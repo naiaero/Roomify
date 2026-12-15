@@ -9,13 +9,16 @@ import model.*;
 import util.FormatUtil;
 
 import javax.swing.*;
+import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.sql.SQLException;
 import java.sql.SQLIntegrityConstraintViolationException;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 public class AdminDashboardFrame extends JFrame {
@@ -87,6 +90,8 @@ public class AdminDashboardFrame extends JFrame {
     private JTable tblLaporan;
     private DefaultTableModel modelLaporan;
     private JLabel lblTotalPendapatan;
+    private JLabel lblRincianLaporan;
+    private JButton btnResetLaporan;
 
     public AdminDashboardFrame() {
         this(new Admin(0, "admin", "Admin Preview", "-"));
@@ -391,16 +396,24 @@ public class AdminDashboardFrame extends JFrame {
         panel.setBackground(Color.WHITE);
         panel.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
 
+        JPanel atas = new JPanel();
+        atas.setLayout(new BoxLayout(atas, BoxLayout.Y_AXIS));
+        atas.setOpaque(false);
+
         JPanel filter = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         filter.setOpaque(false);
+        filter.setAlignmentX(Component.LEFT_ALIGNMENT);
         txtLaporanDari = new JTextField(10);
         txtLaporanSampai = new JTextField(10);
         UiTheme.styleTextField(txtLaporanDari);
         UiTheme.styleTextField(txtLaporanSampai);
         txtLaporanDari.setPreferredSize(new Dimension(120, 36));
         txtLaporanSampai.setPreferredSize(new Dimension(120, 36));
+        txtLaporanDari.setToolTipText("Format yyyy-MM-dd, contoh 2026-12-15. Kosongkan untuk semua periode.");
+        txtLaporanSampai.setToolTipText("Format yyyy-MM-dd, contoh 2026-12-17. Kosongkan untuk semua periode.");
         cmbLaporanJenis = new JComboBox<>(new String[]{"Semua", "KAMAR", "RESTO", "KOLAM"});
         btnTampilLaporan = UiTheme.createPrimaryButton("Tampilkan");
+        btnResetLaporan = UiTheme.createSecondaryButton("Reset");
         filter.add(new JLabel("Dari (yyyy-MM-dd):"));
         filter.add(txtLaporanDari);
         filter.add(new JLabel("Sampai:"));
@@ -408,17 +421,37 @@ public class AdminDashboardFrame extends JFrame {
         filter.add(new JLabel("Layanan:"));
         filter.add(cmbLaporanJenis);
         filter.add(btnTampilLaporan);
-        panel.add(filter, BorderLayout.NORTH);
+        filter.add(btnResetLaporan);
+        atas.add(filter);
 
-        modelLaporan = buatModel("Kode", "Tanggal", "Layanan", "Customer", "Total");
+        JLabel catatan = new JLabel("Hanya transaksi LUNAS (tidak termasuk batal/kedaluwarsa), "
+                + "berdasarkan tanggal layanan. Kosongkan tanggal untuk semua periode.");
+        catatan.setFont(UiTheme.FONT_SMALL);
+        catatan.setForeground(UiTheme.TEXT_MUTED);
+        catatan.setBorder(BorderFactory.createEmptyBorder(6, 2, 0, 0));
+        catatan.setAlignmentX(Component.LEFT_ALIGNMENT);
+        atas.add(catatan);
+        panel.add(atas, BorderLayout.NORTH);
+
+        modelLaporan = buatModel("Kode", "Tanggal", "Layanan", "Customer", "Metode", "Total");
         tblLaporan = new JTable(modelLaporan);
         UiTheme.styleTable(tblLaporan);
+        DefaultTableCellRenderer kanan = new DefaultTableCellRenderer();
+        kanan.setHorizontalAlignment(SwingConstants.RIGHT);
+        tblLaporan.getColumnModel().getColumn(5).setCellRenderer(kanan);
         panel.add(new JScrollPane(tblLaporan), BorderLayout.CENTER);
 
+        JPanel ringkasan = new JPanel(new GridLayout(2, 1, 0, 2));
+        ringkasan.setOpaque(false);
         lblTotalPendapatan = new JLabel("Total Pendapatan: -");
         lblTotalPendapatan.setFont(UiTheme.FONT_SECTION);
         lblTotalPendapatan.setForeground(UiTheme.TEXT_PRIMARY);
-        panel.add(lblTotalPendapatan, BorderLayout.SOUTH);
+        lblRincianLaporan = new JLabel(" ");
+        lblRincianLaporan.setFont(UiTheme.FONT_BODY);
+        lblRincianLaporan.setForeground(UiTheme.TEXT_MUTED);
+        ringkasan.add(lblTotalPendapatan);
+        ringkasan.add(lblRincianLaporan);
+        panel.add(ringkasan, BorderLayout.SOUTH);
         return panel;
     }
 
@@ -836,6 +869,70 @@ public class AdminDashboardFrame extends JFrame {
         new BookingPassDialog(this, r).setVisible(true);
     }
 
+    //Laporan Rekap Pendapatan
+
+    private void muatLaporan() {
+        LocalDate dari = null;
+        LocalDate sampai = null;
+        try {
+            String teksDari = txtLaporanDari.getText().trim();
+            String teksSampai = txtLaporanSampai.getText().trim();
+            if (!teksDari.isEmpty()) dari = LocalDate.parse(teksDari);
+            if (!teksSampai.isEmpty()) sampai = LocalDate.parse(teksSampai);
+        } catch (DateTimeParseException ex) {
+            peringatan("Format tanggal harus yyyy-MM-dd, contoh 2026-12-15.");
+            return;
+        }
+        if (dari != null && sampai != null && sampai.isBefore(dari)) {
+            peringatan("Tanggal 'Sampai' tidak boleh sebelum tanggal 'Dari'.");
+            return;
+        }
+
+        String jenis = (String) cmbLaporanJenis.getSelectedItem();
+        try {
+            List<Reservasi> hasil = new ArrayList<>();
+            for (Reservasi r : reservasiDAO.findAll()) {
+                boolean lunas = r.getStatusBayar() == StatusPembayaran.LUNAS
+                        && r.getStatus() != StatusReservasi.BATAL
+                        && r.getStatus() != StatusReservasi.EXPIRED;
+                boolean cocokJenis = "Semua".equals(jenis) || r.getJenis().equals(jenis);
+                boolean mulaiOk = dari == null || !r.getTanggalMulai().isBefore(dari);
+                boolean sampaiOk = sampai == null || !r.getTanggalMulai().isAfter(sampai);
+                if (lunas && cocokJenis && mulaiOk && sampaiOk) hasil.add(r);
+            }
+            hasil.sort(Comparator.comparing(Reservasi::getTanggalMulai));
+
+            modelLaporan.setRowCount(0);
+            double total = 0, kamar = 0, resto = 0, kolam = 0;
+            for (Reservasi r : hasil) {
+                double nilai = r.hitungTotal();
+                total += nilai;
+                switch (r.getJenis()) {
+                    case "KAMAR": kamar += nilai; break;
+                    case "RESTO": resto += nilai; break;
+                    default: kolam += nilai;
+                }
+                modelLaporan.addRow(new Object[]{r.getKodeBooking(), FormatUtil.tanggal(r.getTanggalMulai()),
+                        r.getJenis(), r.getCustomer().getNama(), r.getMetode(), FormatUtil.rupiah(nilai)});
+            }
+            lblTotalPendapatan.setText("Total Pendapatan: " + FormatUtil.rupiah(total)
+                    + "  (" + hasil.size() + " transaksi)");
+            lblRincianLaporan.setText(hasil.isEmpty()
+                    ? "Tidak ada transaksi pada filter ini."
+                    : "Kamar: " + FormatUtil.rupiah(kamar) + "   |   Resto: " + FormatUtil.rupiah(resto)
+                            + "   |   Kolam: " + FormatUtil.rupiah(kolam));
+        } catch (SQLException ex) {
+            tampilkanErrorDb(ex);
+        }
+    }
+
+    private void resetLaporan() {
+        txtLaporanDari.setText("");
+        txtLaporanSampai.setText("");
+        cmbLaporanJenis.setSelectedIndex(0);
+        muatLaporan();
+    }
+
     //Listener
 
     private void muatTabAktif() {
@@ -843,6 +940,7 @@ public class AdminDashboardFrame extends JFrame {
             case 0: muatReservasi(); break;
             case 1: muatKamar(); muatMeja(); muatKolam(); break;
             case 2: muatCustomer(); break;
+            case 3: muatLaporan(); break;
             default: break;
         }
     }
@@ -901,8 +999,11 @@ public class AdminDashboardFrame extends JFrame {
         btnJadikanMember.addActionListener(e -> ubahStatusCustomer(true));
         btnJadikanReguler.addActionListener(e -> ubahStatusCustomer(false));
 
-        // Laporan: Hari 5
-        btnTampilLaporan.addActionListener(e -> info("Laporan dikerjakan pada Hari 5."));
+        // Laporan
+        btnTampilLaporan.addActionListener(e -> muatLaporan());
+        btnResetLaporan.addActionListener(e -> resetLaporan());
+        txtLaporanDari.addActionListener(e -> muatLaporan());
+        txtLaporanSampai.addActionListener(e -> muatLaporan());
     }
 
     public static void main(String[] args) {
