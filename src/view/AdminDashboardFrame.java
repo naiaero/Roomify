@@ -767,6 +767,7 @@ public class AdminDashboardFrame extends JFrame {
         String jenis = (String) cmbFilterJenis.getSelectedItem();
         String status = (String) cmbFilterStatus.getSelectedItem();
         try {
+            reservasiDAO.expireKadaluarsa();
             List<Reservasi> hasil = new ArrayList<>();
             for (Reservasi r : reservasiDAO.findAll()) {
                 boolean cocokJenis = "Semua".equals(jenis) || r.getJenis().equals(jenis);

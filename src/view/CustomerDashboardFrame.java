@@ -2,8 +2,8 @@ package view;
 
 import DAO.KamarDAO;
 import DAO.KolamDAO;
-import DAO.MejaRestoranDAO;
 import DAO.ReservasiDAO;
+import DAO.RestoranDAO;
 import DAO.UserDAO;
 import model.*;
 import thread.ReservationCleanupThread;
@@ -32,7 +32,7 @@ import java.util.List;
 public class CustomerDashboardFrame extends JFrame {
     private final UserDAO userDAO = new UserDAO();
     private final KamarDAO kamarDAO = new KamarDAO();
-    private final MejaRestoranDAO mejaDAO = new MejaRestoranDAO();
+    private final RestoranDAO mejaDAO = new RestoranDAO();
     private final KolamDAO kolamDAO = new KolamDAO();
     private final ReservasiDAO reservasiDAO = new ReservasiDAO();
 

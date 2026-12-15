@@ -141,7 +141,8 @@ public class LoginFrame extends JFrame {
             }
 
             if ("ADMIN".equals(user.getRole())) {
-                bukaDashboardAdmin(user);
+                new AdminDashboardFrame(user).setVisible(true);
+                dispose();
                 return;
             }
 
@@ -154,22 +155,6 @@ public class LoginFrame extends JFrame {
                     JOptionPane.ERROR_MESSAGE);
         } finally {
             btnLogin.setEnabled(true);
-        }
-    }
-
-    private void bukaDashboardAdmin(User user) {
-        try {
-            // Muat dinamis agar LoginFrame tetap bisa dikompilasi/dijalankan sebelum DAO Admin lengkap
-            Class<?> cls = Class.forName("view.AdminDashboardFrame");
-            JFrame adminFrame = (JFrame) cls.getConstructor(User.class).newInstance(user);
-            adminFrame.setVisible(true);
-            dispose();
-        } catch (ReflectiveOperationException | LinkageError ex) {
-            JOptionPane.showMessageDialog(this,
-                    "Login Admin berhasil (" + user.getNama() + "), namun AdminDashboardFrame belum bisa dimuat:\n"
-                            + ex.getMessage(),
-                    "Info Admin",
-                    JOptionPane.INFORMATION_MESSAGE);
         }
     }
 

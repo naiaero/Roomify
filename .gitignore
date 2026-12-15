@@ -1,0 +1,7 @@
+# MySQL Connector & library eksternal
+lib/
+*.jar
+
+# Output kompilasi Java
+bin/
+*.class
