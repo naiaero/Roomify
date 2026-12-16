@@ -104,6 +104,7 @@ public class AdminDashboardFrame extends JFrame {
         setSize(1080, 680);
         setMinimumSize(new Dimension(920, 600));
         setLocationRelativeTo(null);
+        UiTheme.applyWindowIcons(this);
 
         initComponents();
     }
@@ -119,10 +120,10 @@ public class AdminDashboardFrame extends JFrame {
         tabPane.setBackground(Color.WHITE);
         tabPane.setBorder(BorderFactory.createEmptyBorder(10, 14, 14, 14));
 
-        tabPane.addTab("Validasi", createValidasiTab());
-        tabPane.addTab("Master Data", createMasterTab());
-        tabPane.addTab("Member", createMemberTab());
-        tabPane.addTab("Laporan", createLaporanTab());
+        tabPane.addTab("Validasi", UiTheme.loadIcon("tabs/tab-validasi.png"), createValidasiTab());
+        tabPane.addTab("Master Data", UiTheme.loadIcon("tabs/tab-master.png"), createMasterTab());
+        tabPane.addTab("Member", UiTheme.loadIcon("tabs/tab-member.png"), createMemberTab());
+        tabPane.addTab("Laporan", UiTheme.loadIcon("tabs/tab-laporan.png"), createLaporanTab());
 
         root.add(tabPane, BorderLayout.CENTER);
         setContentPane(root);
@@ -141,13 +142,12 @@ public class AdminDashboardFrame extends JFrame {
         brandBox.setLayout(new BoxLayout(brandBox, BoxLayout.Y_AXIS));
         brandBox.setOpaque(false);
 
-        JLabel lblBrand = new JLabel("ROOMIFY");
-        lblBrand.setFont(UiTheme.FONT_BRAND);
-        lblBrand.setForeground(UiTheme.ACCENT);
+        JLabel lblBrand = UiTheme.createBrandLogoLabel(false, 175, 44);
 
         JLabel lblSubtitle = new JLabel("Dashboard Admin & Resepsionis");
         lblSubtitle.setFont(UiTheme.FONT_SMALL);
         lblSubtitle.setForeground(new Color(203, 213, 225));
+        lblSubtitle.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         brandBox.add(lblBrand);
         brandBox.add(lblSubtitle);
@@ -160,6 +160,7 @@ public class AdminDashboardFrame extends JFrame {
         lblUserInfo.setForeground(Color.WHITE);
 
         btnLogout = UiTheme.createDangerButton("Keluar");
+        UiTheme.setButtonIcon(btnLogout, "icons/icon-logout-white.png");
 
         rightBox.add(lblUserInfo);
         rightBox.add(btnLogout);
@@ -182,6 +183,7 @@ public class AdminDashboardFrame extends JFrame {
         cmbFilterStatus = new JComboBox<>(new String[]{"Semua", "MENUNGGU", "DIKONFIRMASI",
                 "CHECK_IN", "CHECK_OUT", "EXPIRED", "BATAL"});
         btnRefreshReservasi = UiTheme.createSecondaryButton("Refresh");
+        UiTheme.setButtonIcon(btnRefreshReservasi, "icons/icon-refresh-dark.png");
         filter.add(new JLabel("Layanan:"));
         filter.add(cmbFilterJenis);
         filter.add(new JLabel("Status:"));
@@ -198,10 +200,15 @@ public class AdminDashboardFrame extends JFrame {
         JPanel aksi = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         aksi.setOpaque(false);
         btnVerifikasiQR = UiTheme.createPrimaryButton("Verifikasi Bayar QR");
+        UiTheme.setButtonIcon(btnVerifikasiQR, "icons/icon-verify.png");
         btnPelunasan = UiTheme.createAccentButton("Pelunasan Bayar di Tempat");
+        UiTheme.setButtonIcon(btnPelunasan, "icons/icon-verify.png");
         btnCheckIn = UiTheme.createPrimaryButton("Check-In");
+        UiTheme.setButtonIcon(btnCheckIn, "icons/icon-checkin.png");
         btnCheckOut = UiTheme.createPrimaryButton("Check-Out");
+        UiTheme.setButtonIcon(btnCheckOut, "icons/icon-checkout.png");
         btnCetakPass = UiTheme.createSecondaryButton("Cetak Booking Pass");
+        UiTheme.setButtonIcon(btnCetakPass, "icons/icon-print.png");
         aksi.add(btnVerifikasiQR);
         aksi.add(btnPelunasan);
         aksi.add(btnCheckIn);
@@ -220,9 +227,9 @@ public class AdminDashboardFrame extends JFrame {
 
         masterTabs = new JTabbedPane();
         masterTabs.setFont(UiTheme.FONT_BODY_BOLD);
-        masterTabs.addTab("Kamar", createKamarPanel());
-        masterTabs.addTab("Meja Restoran", createMejaPanel());
-        masterTabs.addTab("Sesi Kolam", createKolamPanel());
+        masterTabs.addTab("Kamar", UiTheme.loadIcon("tabs/tab-kamar.png"), createKamarPanel());
+        masterTabs.addTab("Meja Restoran", UiTheme.loadIcon("tabs/tab-resto.png"), createMejaPanel());
+        masterTabs.addTab("Sesi Kolam", UiTheme.loadIcon("tabs/tab-kolam.png"), createKolamPanel());
 
         panel.add(masterTabs, BorderLayout.CENTER);
         return panel;
@@ -248,8 +255,11 @@ public class AdminDashboardFrame extends JFrame {
         tambahField(form, 3, "Kapasitas", spnKamarKapasitas);
 
         btnKamarTambah = UiTheme.createPrimaryButton("Tambah");
+        UiTheme.setButtonIcon(btnKamarTambah, "icons/icon-add.png");
         btnKamarUbah = UiTheme.createAccentButton("Ubah");
+        UiTheme.setButtonIcon(btnKamarUbah, "icons/icon-edit.png");
         btnKamarHapus = UiTheme.createDangerButton("Hapus");
+        UiTheme.setButtonIcon(btnKamarHapus, "icons/icon-delete.png");
         btnKamarKosong = UiTheme.createSecondaryButton("Kosongkan Form");
         return buatPanelMaster(tblMasterKamar, form, btnKamarTambah, btnKamarUbah, btnKamarHapus, btnKamarKosong);
     }
@@ -271,8 +281,11 @@ public class AdminDashboardFrame extends JFrame {
         tambahField(form, 2, "Biaya", txtMejaBiaya);
 
         btnMejaTambah = UiTheme.createPrimaryButton("Tambah");
+        UiTheme.setButtonIcon(btnMejaTambah, "icons/icon-add.png");
         btnMejaUbah = UiTheme.createAccentButton("Ubah");
+        UiTheme.setButtonIcon(btnMejaUbah, "icons/icon-edit.png");
         btnMejaHapus = UiTheme.createDangerButton("Hapus");
+        UiTheme.setButtonIcon(btnMejaHapus, "icons/icon-delete.png");
         btnMejaKosong = UiTheme.createSecondaryButton("Kosongkan Form");
         return buatPanelMaster(tblMasterMeja, form, btnMejaTambah, btnMejaUbah, btnMejaHapus, btnMejaKosong);
     }
@@ -300,8 +313,11 @@ public class AdminDashboardFrame extends JFrame {
         tambahField(form, 4, "Kuota", spnKolamKuota);
 
         btnKolamTambah = UiTheme.createPrimaryButton("Tambah");
+        UiTheme.setButtonIcon(btnKolamTambah, "icons/icon-add.png");
         btnKolamUbah = UiTheme.createAccentButton("Ubah");
+        UiTheme.setButtonIcon(btnKolamUbah, "icons/icon-edit.png");
         btnKolamHapus = UiTheme.createDangerButton("Hapus");
+        UiTheme.setButtonIcon(btnKolamHapus, "icons/icon-delete.png");
         btnKolamKosong = UiTheme.createSecondaryButton("Kosongkan Form");
         return buatPanelMaster(tblMasterKolam, form, btnKolamTambah, btnKolamUbah, btnKolamHapus, btnKolamKosong);
     }
@@ -380,8 +396,10 @@ public class AdminDashboardFrame extends JFrame {
         JPanel aksi = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         aksi.setOpaque(false);
         btnJadikanMember = UiTheme.createAccentButton("Jadikan Member");
+        UiTheme.setButtonIcon(btnJadikanMember, "icons/icon-crown.png");
         btnJadikanReguler = UiTheme.createSecondaryButton("Jadikan Reguler");
         btnRefreshCustomer = UiTheme.createSecondaryButton("Refresh");
+        UiTheme.setButtonIcon(btnRefreshCustomer, "icons/icon-refresh-dark.png");
         aksi.add(btnJadikanMember);
         aksi.add(btnJadikanReguler);
         aksi.add(btnRefreshCustomer);

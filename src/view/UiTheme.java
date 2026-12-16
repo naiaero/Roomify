@@ -1,10 +1,17 @@
 package view;
 
-import java.awt.*;
 import javax.swing.*;
 import javax.swing.border.Border;
 import javax.swing.table.JTableHeader;
+import java.awt.*;
+import java.io.File;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
 
+/**
+ * Palet warna, tipografi, utilitas komponen Swing, dan pemuat aset gambar Roomify.
+ */
 public final class UiTheme {
     public static final Color PRIMARY = new Color(30, 41, 59);       // Slate Navy
     public static final Color PRIMARY_DARK = new Color(15, 23, 42);
@@ -39,6 +46,75 @@ public final class UiTheme {
         } catch (Exception ignored) {
             // Gunakan LookAndFeel default jika Nimbus/System gagal dimuat
         }
+    }
+
+    public static ImageIcon loadIcon(String relativePath) {
+        if (relativePath == null || relativePath.isEmpty()) return null;
+        String normalized = relativePath.replace('\\', '/');
+        if (normalized.startsWith("/")) normalized = normalized.substring(1);
+
+        URL url = UiTheme.class.getResource("/assets/" + normalized);
+        if (url != null) {
+            return new ImageIcon(url);
+        }
+
+        File[] candidates = {
+                new File("src/assets/" + normalized),
+                new File("assets/" + normalized),
+                new File("../src/assets/" + normalized)
+        };
+        for (File file : candidates) {
+            if (file.isFile()) {
+                return new ImageIcon(file.getAbsolutePath());
+            }
+        }
+        return null;
+    }
+
+    public static ImageIcon loadScaledIcon(String relativePath, int width, int height) {
+        ImageIcon raw = loadIcon(relativePath);
+        if (raw == null || raw.getIconWidth() <= 0 || raw.getIconHeight() <= 0) return raw;
+        if (raw.getIconWidth() == width && raw.getIconHeight() == height) return raw;
+        Image scaled = raw.getImage().getScaledInstance(width, height, Image.SCALE_SMOOTH);
+        return new ImageIcon(scaled);
+    }
+
+    public static void applyWindowIcons(Window window) {
+        List<Image> icons = new ArrayList<>();
+        for (String path : new String[]{
+                "brand/roomify-icon-32.png",
+                "brand/roomify-icon-64.png",
+                "brand/roomify-icon.png"
+        }) {
+            ImageIcon ic = loadIcon(path);
+            if (ic != null) icons.add(ic.getImage());
+        }
+        if (!icons.isEmpty()) {
+            window.setIconImages(icons);
+        }
+    }
+
+    public static void setButtonIcon(AbstractButton button, String relativePath) {
+        ImageIcon icon = loadIcon(relativePath);
+        if (icon != null) {
+            button.setIcon(icon);
+            button.setIconTextGap(8);
+        }
+    }
+
+    public static JLabel createBrandLogoLabel(boolean darkText, int width, int height) {
+        String path = darkText ? "brand/roomify-logo-dark.png" : "brand/roomify-logo-light.png";
+        ImageIcon logo = loadScaledIcon(path, width, height);
+        if (logo != null) {
+            JLabel lbl = new JLabel(logo);
+            lbl.setAlignmentX(Component.LEFT_ALIGNMENT);
+            return lbl;
+        }
+        JLabel fallback = new JLabel("ROOMIFY");
+        fallback.setFont(FONT_BRAND);
+        fallback.setForeground(darkText ? PRIMARY : ACCENT);
+        fallback.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return fallback;
     }
 
     public static JButton createPrimaryButton(String text) {
@@ -106,17 +182,14 @@ public final class UiTheme {
         JPanel header = new JPanel();
         header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
         header.setBackground(PRIMARY);
-        header.setBorder(BorderFactory.createEmptyBorder(22, 28, 22, 28));
+        header.setBorder(BorderFactory.createEmptyBorder(20, 28, 20, 28));
 
-        JLabel lblBrand = new JLabel("ROOMIFY");
-        lblBrand.setFont(FONT_BRAND);
-        lblBrand.setForeground(ACCENT);
-        lblBrand.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JLabel lblBrand = createBrandLogoLabel(false, 200, 50);
 
         JLabel lblTitle = new JLabel(title);
         lblTitle.setFont(FONT_TITLE);
         lblTitle.setForeground(Color.WHITE);
-        lblTitle.setBorder(BorderFactory.createEmptyBorder(8, 0, 2, 0));
+        lblTitle.setBorder(BorderFactory.createEmptyBorder(10, 0, 2, 0));
         lblTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         JLabel lblSub = new JLabel(subtitle);

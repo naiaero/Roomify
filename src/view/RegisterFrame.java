@@ -20,9 +20,10 @@ public class RegisterFrame extends JFrame {
     public RegisterFrame() {
         setTitle("Roomify - Daftar Akun");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(480, 620);
-        setMinimumSize(new Dimension(440, 580));
+        setSize(480, 640);
+        setMinimumSize(new Dimension(440, 600));
         setLocationRelativeTo(null);
+        UiTheme.applyWindowIcons(this);
 
         initComponents();
     }

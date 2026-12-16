@@ -39,6 +39,7 @@ public class QRPaymentDialog extends JDialog {
         this.reservasi = reservasi;
         this.reservasiDAO = reservasiDAO;
         this.onStatusBerubah = onStatusBerubah;
+        UiTheme.applyWindowIcons(this);
 
         initComponents();
         mulaiCountdown();
@@ -72,6 +73,14 @@ public class QRPaymentDialog extends JDialog {
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
         card.setBackground(Color.WHITE);
         card.setBorder(UiTheme.createCardBorder());
+
+        ImageIcon qrisBanner = UiTheme.loadScaledIcon("badges/qris-header.png", 200, 51);
+        if (qrisBanner != null) {
+            JLabel lblQrisHeader = new JLabel(qrisBanner);
+            lblQrisHeader.setAlignmentX(Component.CENTER_ALIGNMENT);
+            lblQrisHeader.setBorder(BorderFactory.createEmptyBorder(0, 0, 8, 0));
+            card.add(lblQrisHeader);
+        }
 
         JLabel lblKode = new JLabel("Kode Booking: " + reservasi.getKodeBooking());
         lblKode.setFont(UiTheme.FONT_BODY_BOLD);
@@ -132,6 +141,7 @@ public class QRPaymentDialog extends JDialog {
         actions.setOpaque(false);
 
         btnSudahBayar = UiTheme.createAccentButton("Saya Sudah Bayar");
+        UiTheme.setButtonIcon(btnSudahBayar, "icons/icon-verify.png");
         btnTutup = UiTheme.createSecondaryButton("Bayar Nanti");
         actions.add(btnSudahBayar);
         actions.add(btnTutup);

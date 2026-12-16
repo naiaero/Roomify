@@ -38,11 +38,15 @@ public class QRCountdownThread extends Thread {
         while (!stopped && !isInterrupted()) {
             final long detikSekarang = sisa;
             if (onTick != null) {
-                SwingUtilities.invokeLater(() -> onTick.accept(detikSekarang));
+                SwingUtilities.invokeLater(() -> {
+                    if (!stopped) onTick.accept(detikSekarang);
+                });
             }
             if (detikSekarang <= 0) {
                 if (!stopped && onExpired != null) {
-                    SwingUtilities.invokeLater(onExpired);
+                    SwingUtilities.invokeLater(() -> {
+                        if (!stopped) onExpired.run();
+                    });
                 }
                 break;
             }

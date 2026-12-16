@@ -2,6 +2,7 @@ package view;
 
 import model.AddOnItem;
 import model.Reservasi;
+import model.StatusPembayaran;
 import util.FormatUtil;
 
 import javax.imageio.ImageIO;
@@ -18,10 +19,12 @@ public class BookingPassDialog extends JDialog {
     public BookingPassDialog(Frame owner, Reservasi reservasi) {
         super(owner, "Booking Pass - " + reservasi.getKodeBooking(), true);
         this.reservasi = reservasi;
+        UiTheme.applyWindowIcons(this);
 
         panelPass = buatPanelPass();
 
         JButton btnSimpan = UiTheme.createAccentButton("Simpan sebagai PNG");
+        UiTheme.setButtonIcon(btnSimpan, "icons/icon-save.png");
         JButton btnTutup = UiTheme.createSecondaryButton("Tutup");
         btnSimpan.addActionListener(e -> simpanPng());
         btnTutup.addActionListener(e -> dispose());
@@ -55,12 +58,12 @@ public class BookingPassDialog extends JDialog {
         kepala.setLayout(new BoxLayout(kepala, BoxLayout.Y_AXIS));
         kepala.setBackground(UiTheme.PRIMARY);
         kepala.setBorder(BorderFactory.createEmptyBorder(16, 22, 16, 22));
-        JLabel brand = new JLabel("ROOMIFY");
-        brand.setFont(UiTheme.FONT_BRAND);
-        brand.setForeground(UiTheme.ACCENT);
+        JLabel brand = UiTheme.createBrandLogoLabel(false, 185, 47);
         JLabel judul = new JLabel("Booking Pass / E-Receipt");
         judul.setFont(UiTheme.FONT_SUBTITLE);
         judul.setForeground(Color.WHITE);
+        judul.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
+        judul.setAlignmentX(Component.LEFT_ALIGNMENT);
         kepala.add(brand);
         kepala.add(judul);
         pass.add(kepala, BorderLayout.NORTH);
@@ -94,7 +97,18 @@ public class BookingPassDialog extends JDialog {
                 reservasi.getStatus() + " / " + reservasi.getStatusBayar(), false);
         pass.add(isi, BorderLayout.CENTER);
 
-        pass.add(new KodeVisual(reservasi.getKodeBooking()), BorderLayout.SOUTH);
+        JPanel bagianBawah = new JPanel(new BorderLayout());
+        bagianBawah.setBackground(Color.WHITE);
+        bagianBawah.add(new KodeVisual(reservasi.getKodeBooking()), BorderLayout.CENTER);
+        if (reservasi.getStatusBayar() == StatusPembayaran.LUNAS) {
+            ImageIcon stamp = UiTheme.loadScaledIcon("badges/stamp-lunas.png", 140, 70);
+            if (stamp != null) {
+                JLabel lblStamp = new JLabel(stamp, SwingConstants.CENTER);
+                lblStamp.setBorder(BorderFactory.createEmptyBorder(0, 0, 12, 0));
+                bagianBawah.add(lblStamp, BorderLayout.SOUTH);
+            }
+        }
+        pass.add(bagianBawah, BorderLayout.SOUTH);
         return pass;
     }
 

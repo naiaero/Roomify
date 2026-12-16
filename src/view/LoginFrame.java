@@ -19,9 +19,10 @@ public class LoginFrame extends JFrame {
     public LoginFrame() {
         setTitle("Roomify - Masuk");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(460, 470);
-        setMinimumSize(new Dimension(420, 440));
+        setSize(460, 500);
+        setMinimumSize(new Dimension(420, 460));
         setLocationRelativeTo(null);
+        UiTheme.applyWindowIcons(this);
 
         initComponents();
     }
