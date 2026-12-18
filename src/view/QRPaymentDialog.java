@@ -51,10 +51,9 @@ public class QRPaymentDialog extends JDialog {
         root.setBorder(BorderFactory.createEmptyBorder(14, 14, 14, 14));
 
         // Header
-        JPanel header = new JPanel();
+        JPanel header = UiTheme.createGradientHeader();
         header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
-        header.setBackground(UiTheme.PRIMARY);
-        header.setBorder(BorderFactory.createEmptyBorder(14, 20, 14, 20));
+        header.setBorder(BorderFactory.createEmptyBorder(14, 20, 16, 20));
 
         JLabel lblBrand = new JLabel("ROOMIFY QRIS");
         lblBrand.setFont(UiTheme.FONT_TITLE);
@@ -69,10 +68,9 @@ public class QRPaymentDialog extends JDialog {
         root.add(header, BorderLayout.NORTH);
 
         // Konten utama
-        JPanel card = new JPanel();
+        JPanel card = UiTheme.createCardPanel();
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
-        card.setBackground(Color.WHITE);
-        card.setBorder(UiTheme.createCardBorder());
+        card.setBorder(BorderFactory.createEmptyBorder(18, 22, 18, 22));
 
         ImageIcon qrisBanner = UiTheme.loadScaledIcon("badges/qris-header.png", 200, 51);
         if (qrisBanner != null) {
@@ -85,17 +83,19 @@ public class QRPaymentDialog extends JDialog {
         JLabel lblKode = new JLabel("Kode Booking: " + reservasi.getKodeBooking());
         lblKode.setFont(UiTheme.FONT_BODY_BOLD);
         lblKode.setForeground(UiTheme.TEXT_PRIMARY);
+        lblKode.setBorder(BorderFactory.createEmptyBorder(0, 14, 0, 14));
         lblKode.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         JLabel lblLayanan = new JLabel("Layanan " + reservasi.getJenis() + " • " + reservasi.getCustomer().getNama());
         lblLayanan.setFont(UiTheme.FONT_SMALL);
         lblLayanan.setForeground(UiTheme.TEXT_MUTED);
+        lblLayanan.setBorder(BorderFactory.createEmptyBorder(0, 14, 0, 14));
         lblLayanan.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         JLabel lblTotal = new JLabel(FormatUtil.rupiah(reservasi.hitungTotal()));
-        lblTotal.setFont(new Font("SansSerif", Font.BOLD, 22));
+        lblTotal.setFont(UiTheme.FONT_BRAND);
         lblTotal.setForeground(UiTheme.PRIMARY);
-        lblTotal.setBorder(BorderFactory.createEmptyBorder(6, 0, 10, 0));
+        lblTotal.setBorder(BorderFactory.createEmptyBorder(6, 16, 10, 16));
         lblTotal.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         QRMatrixPanel qrPanel = new QRMatrixPanel(reservasi.getKodeBooking());
@@ -107,13 +107,8 @@ public class QRPaymentDialog extends JDialog {
         lblScanHint.setBorder(BorderFactory.createEmptyBorder(8, 0, 10, 0));
         lblScanHint.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        JPanel timerBox = new JPanel(new BorderLayout(0, 2));
-        timerBox.setBackground(UiTheme.BG_LIGHT);
-        timerBox.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(UiTheme.BORDER),
-                BorderFactory.createEmptyBorder(8, 16, 8, 16)
-        ));
-        timerBox.setMaximumSize(new Dimension(260, 62));
+        JPanel timerBox = UiTheme.createCardPanel(new BorderLayout(0, 2), 10);
+        timerBox.setMaximumSize(new Dimension(260, 66));
         timerBox.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         JLabel lblTimerTitle = new JLabel("Sisa Waktu Pembayaran", SwingConstants.CENTER);
@@ -121,7 +116,7 @@ public class QRPaymentDialog extends JDialog {
         lblTimerTitle.setForeground(UiTheme.TEXT_MUTED);
 
         lblCountdown = new JLabel("02:00", SwingConstants.CENTER);
-        lblCountdown.setFont(new Font("SansSerif", Font.BOLD, 22));
+        lblCountdown.setFont(UiTheme.FONT_BRAND);
         lblCountdown.setForeground(UiTheme.PRIMARY);
 
         timerBox.add(lblTimerTitle, BorderLayout.NORTH);

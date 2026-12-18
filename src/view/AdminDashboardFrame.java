@@ -38,11 +38,15 @@ public class AdminDashboardFrame extends JFrame {
     private List<SesiKolam> daftarKolam = new ArrayList<>();
     private List<User> daftarCustomer = new ArrayList<>();
 
-    // Header
+    // Header & Web Sidebar
     private JLabel lblUserInfo;
+    private JLabel lblPageTitle;
+    private JLabel lblPageSubtitle;
+    private UiTheme.WebNavButton btnProfil;
     private JButton btnLogout;
+    private UiTheme.WebNavButton[] sidebarButtons;
 
-    // Tab utama
+    // Tab utama (disembunyikan tab barnya agar bergaya SaaS Web Portal)
     private JTabbedPane tabPane;
 
     // Tab Validasi
@@ -65,13 +69,13 @@ public class AdminDashboardFrame extends JFrame {
     private DefaultTableModel modelMasterMeja;
     private JTable tblMasterKolam;
     private DefaultTableModel modelMasterKolam;
-    private JTextField txtKamarNomor, txtKamarTipe, txtKamarHarga;
+    private JTextField txtKamarNomor, txtKamarTanggal, txtKamarTipe, txtKamarHarga;
     private JSpinner spnKamarKapasitas;
     private JButton btnKamarTambah, btnKamarUbah, btnKamarHapus, btnKamarKosong;
-    private JTextField txtMejaNomor, txtMejaBiaya;
+    private JTextField txtMejaNomor, txtMejaTanggal, txtMejaBiaya;
     private JSpinner spnMejaKapasitas;
     private JButton btnMejaTambah, btnMejaUbah, btnMejaHapus, btnMejaKosong;
-    private JTextField txtKolamNama, txtKolamMulai, txtKolamSelesai, txtKolamHarga;
+    private JTextField txtKolamNama, txtKolamTanggal, txtKolamMulai, txtKolamSelesai, txtKolamHarga;
     private JSpinner spnKolamKuota;
     private JButton btnKolamTambah, btnKolamUbah, btnKolamHapus, btnKolamKosong;
 
@@ -101,8 +105,8 @@ public class AdminDashboardFrame extends JFrame {
         this.currentUser = user != null ? user : new Admin(0, "admin", "Admin Preview", "-");
         setTitle("Roomify - Dashboard Admin");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(1080, 680);
-        setMinimumSize(new Dimension(920, 600));
+        setSize(1200, 740);
+        setMinimumSize(new Dimension(980, 620));
         setLocationRelativeTo(null);
         UiTheme.applyWindowIcons(this);
 
@@ -113,88 +117,210 @@ public class AdminDashboardFrame extends JFrame {
         JPanel root = new JPanel(new BorderLayout());
         root.setBackground(UiTheme.BG_LIGHT);
 
-        root.add(createHeaderPanel(), BorderLayout.NORTH);
+        root.add(createSidebarPanel(), BorderLayout.WEST);
+
+        JPanel mainArea = new JPanel(new BorderLayout());
+        mainArea.setBackground(UiTheme.BG_LIGHT);
+        mainArea.add(createTopBreadcrumbBar(), BorderLayout.NORTH);
 
         tabPane = new JTabbedPane();
         tabPane.setFont(UiTheme.FONT_BODY_BOLD);
-        tabPane.setBackground(Color.WHITE);
-        tabPane.setBorder(BorderFactory.createEmptyBorder(10, 14, 14, 14));
+        tabPane.setBackground(UiTheme.BG_LIGHT);
+        tabPane.setBorder(BorderFactory.createEmptyBorder(16, 20, 18, 20));
 
         tabPane.addTab("Validasi", UiTheme.loadIcon("tabs/tab-validasi.png"), createValidasiTab());
         tabPane.addTab("Master Data", UiTheme.loadIcon("tabs/tab-master.png"), createMasterTab());
         tabPane.addTab("Member", UiTheme.loadIcon("tabs/tab-member.png"), createMemberTab());
         tabPane.addTab("Laporan", UiTheme.loadIcon("tabs/tab-laporan.png"), createLaporanTab());
+        UiTheme.makeTabbedPaneFrameless(tabPane);
 
-        root.add(tabPane, BorderLayout.CENTER);
+        mainArea.add(tabPane, BorderLayout.CENTER);
+        root.add(mainArea, BorderLayout.CENTER);
         setContentPane(root);
+        updateSidebarNav(0);
         initListeners();
-        SwingUtilities.invokeLater(this::muatReservasi);
+        if (currentUser.getId() > 0) {
+            SwingUtilities.invokeLater(this::muatReservasi);
+        }
     }
 
-    //Header
+    // Sidebar & Top Bar bergaya Web SaaS Portal
 
-    private JPanel createHeaderPanel() {
-        JPanel header = new JPanel(new BorderLayout(16, 0));
-        header.setBackground(UiTheme.PRIMARY);
-        header.setBorder(BorderFactory.createEmptyBorder(14, 22, 14, 22));
+    private JPanel createSidebarPanel() {
+        JPanel sidebar = new JPanel(new BorderLayout(0, 14));
+        sidebar.setBackground(UiTheme.PRIMARY_DARK);
+        sidebar.setPreferredSize(new Dimension(235, 0));
+        sidebar.setBorder(BorderFactory.createEmptyBorder(20, 14, 18, 14));
 
-        JPanel brandBox = new JPanel();
-        brandBox.setLayout(new BoxLayout(brandBox, BoxLayout.Y_AXIS));
-        brandBox.setOpaque(false);
+        JPanel topBrand = new JPanel();
+        topBrand.setLayout(new BoxLayout(topBrand, BoxLayout.Y_AXIS));
+        topBrand.setOpaque(false);
 
-        JLabel lblBrand = UiTheme.createBrandLogoLabel(false, 175, 44);
+        JLabel lblBrand = UiTheme.createBrandLogoLabel(false, 154, 39);
+        JLabel lblPortal = new JLabel("ADMIN WEB PORTAL");
+        lblPortal.setFont(new Font("Segoe UI", Font.BOLD, 10));
+        lblPortal.setForeground(new Color(148, 163, 184));
+        lblPortal.setBorder(BorderFactory.createEmptyBorder(4, 2, 0, 0));
+        lblPortal.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JLabel lblSubtitle = new JLabel("Dashboard Admin & Resepsionis");
-        lblSubtitle.setFont(UiTheme.FONT_SMALL);
-        lblSubtitle.setForeground(new Color(203, 213, 225));
-        lblSubtitle.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JSeparator sep = new JSeparator();
+        sep.setForeground(new Color(30, 41, 59));
+        sep.setBackground(new Color(30, 41, 59));
+        sep.setMaximumSize(new Dimension(Integer.MAX_VALUE, 1));
 
-        brandBox.add(lblBrand);
-        brandBox.add(lblSubtitle);
+        JLabel lblMenuCap = new JLabel("MENU UTAMA");
+        lblMenuCap.setFont(new Font("Segoe UI", Font.BOLD, 10));
+        lblMenuCap.setForeground(new Color(100, 116, 139));
+        lblMenuCap.setBorder(BorderFactory.createEmptyBorder(10, 6, 4, 0));
+        lblMenuCap.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        topBrand.add(lblBrand);
+        topBrand.add(lblPortal);
+        topBrand.add(Box.createVerticalStrut(14));
+        topBrand.add(sep);
+        topBrand.add(lblMenuCap);
+
+        JPanel navList = new JPanel();
+        navList.setLayout(new BoxLayout(navList, BoxLayout.Y_AXIS));
+        navList.setOpaque(false);
+
+        sidebarButtons = new UiTheme.WebNavButton[]{
+                UiTheme.createSidebarNavButton("Validasi Reservasi", "icons/icon-verify.png"),
+                UiTheme.createSidebarNavButton("Master Data", "icons/icon-add.png"),
+                UiTheme.createSidebarNavButton("Data Member", "icons/icon-crown.png"),
+                UiTheme.createSidebarNavButton("Laporan Pendapatan", "icons/icon-checkin.png")
+        };
+
+        for (int i = 0; i < sidebarButtons.length; i++) {
+            final int tabIdx = i;
+            sidebarButtons[i].setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
+            sidebarButtons[i].setAlignmentX(Component.LEFT_ALIGNMENT);
+            sidebarButtons[i].addActionListener(e -> tabPane.setSelectedIndex(tabIdx));
+            navList.add(sidebarButtons[i]);
+            navList.add(Box.createVerticalStrut(6));
+        }
+
+        JPanel centerHolder = new JPanel(new BorderLayout());
+        centerHolder.setOpaque(false);
+        centerHolder.add(navList, BorderLayout.NORTH);
+
+        JPanel footer = new JPanel();
+        footer.setLayout(new BoxLayout(footer, BoxLayout.Y_AXIS));
+        footer.setOpaque(false);
+        footer.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, new Color(30, 41, 59)),
+                BorderFactory.createEmptyBorder(10, 0, 0, 0)
+        ));
+        btnProfil = UiTheme.createSidebarNavButton("Pengaturan Profil", "icons/icon-edit.png");
+        btnProfil.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
+        btnProfil.setAlignmentX(Component.LEFT_ALIGNMENT);
+        btnLogout = UiTheme.createDangerButton("Keluar Akun");
+        UiTheme.setButtonIcon(btnLogout, "icons/icon-logout-white.png");
+        btnLogout.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
+        btnLogout.setAlignmentX(Component.LEFT_ALIGNMENT);
+        footer.add(btnProfil);
+        footer.add(Box.createVerticalStrut(8));
+        footer.add(btnLogout);
+
+        sidebar.add(topBrand, BorderLayout.NORTH);
+        sidebar.add(centerHolder, BorderLayout.CENTER);
+        sidebar.add(footer, BorderLayout.SOUTH);
+        return sidebar;
+    }
+
+    private JPanel createTopBreadcrumbBar() {
+        JPanel topBar = new JPanel(new BorderLayout(12, 0));
+        topBar.setBackground(Color.WHITE);
+        topBar.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, UiTheme.BORDER),
+                BorderFactory.createEmptyBorder(14, 24, 14, 24)
+        ));
+
+        JPanel titleStack = new JPanel(new GridLayout(2, 1, 0, 2));
+        titleStack.setOpaque(false);
+
+        lblPageTitle = new JLabel("Validasi & Operasional Reservasi");
+        lblPageTitle.setFont(new Font("Segoe UI", Font.BOLD, 17));
+        lblPageTitle.setForeground(UiTheme.TEXT_PRIMARY);
+        lblPageTitle.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 8));
+
+        lblPageSubtitle = new JLabel("Verifikasi pembayaran QR, pelunasan di tempat, check-in, dan check-out tamu");
+        lblPageSubtitle.setFont(UiTheme.FONT_SMALL);
+        lblPageSubtitle.setForeground(UiTheme.TEXT_MUTED);
+        lblPageSubtitle.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 8));
+
+        titleStack.add(lblPageTitle);
+        titleStack.add(lblPageSubtitle);
 
         JPanel rightBox = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 4));
         rightBox.setOpaque(false);
-
         lblUserInfo = new JLabel(currentUser.getNama() + " (@" + currentUser.getUsername() + ")");
         lblUserInfo.setFont(UiTheme.FONT_BODY_BOLD);
-        lblUserInfo.setForeground(Color.WHITE);
-
-        btnLogout = UiTheme.createDangerButton("Keluar");
-        UiTheme.setButtonIcon(btnLogout, "icons/icon-logout-white.png");
-
+        lblUserInfo.setForeground(UiTheme.TEXT_PRIMARY);
+        JLabel rolePill = UiTheme.createWebPill("ADMIN / RESEPSIONIS", UiTheme.INFO_BG, UiTheme.INFO);
         rightBox.add(lblUserInfo);
-        rightBox.add(btnLogout);
+        rightBox.add(rolePill);
 
-        header.add(brandBox, BorderLayout.WEST);
-        header.add(rightBox, BorderLayout.EAST);
-        return header;
+        topBar.add(titleStack, BorderLayout.CENTER);
+        topBar.add(rightBox, BorderLayout.EAST);
+        return topBar;
+    }
+
+    private void updateSidebarNav(int idx) {
+        if (sidebarButtons != null) {
+            for (int i = 0; i < sidebarButtons.length; i++) {
+                sidebarButtons[i].setActive(i == idx);
+            }
+        }
+        if (lblPageTitle == null || lblPageSubtitle == null) return;
+        switch (idx) {
+            case 0:
+                lblPageTitle.setText("Validasi & Operasional Reservasi");
+                lblPageSubtitle.setText("Verifikasi pembayaran QR, pelunasan di tempat, check-in, dan check-out tamu");
+                break;
+            case 1:
+                lblPageTitle.setText("Manajemen Master Data Layanan");
+                lblPageSubtitle.setText("Kelola inventaris kamar hotel, meja restoran, dan sesi kolam renang");
+                break;
+            case 2:
+                lblPageTitle.setText("Manajemen Akun & Member");
+                lblPageSubtitle.setText("Atur status keanggotaan customer Reguler dan Member (diskon 15%)");
+                break;
+            case 3:
+                lblPageTitle.setText("Laporan Pendapatan Lunas");
+                lblPageSubtitle.setText("Rekapitulasi transaksi terbayar berdasarkan periode dan jenis layanan");
+                break;
+            default:
+                break;
+        }
     }
 
     //Tab Validasi
 
     private JPanel createValidasiTab() {
-        JPanel panel = new JPanel(new BorderLayout(0, 10));
-        panel.setBackground(Color.WHITE);
-        panel.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+        JPanel panel = UiTheme.createCardPanel(new BorderLayout(0, 12), 18);
 
-        JPanel filter = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        JPanel filter = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 2));
         filter.setOpaque(false);
         cmbFilterJenis = new JComboBox<>(new String[]{"Semua", "KAMAR", "RESTO", "KOLAM"});
+        UiTheme.styleComboBox(cmbFilterJenis, 155, 38);
         cmbFilterStatus = new JComboBox<>(new String[]{"Semua", "MENUNGGU", "DIKONFIRMASI",
                 "CHECK_IN", "CHECK_OUT", "EXPIRED", "BATAL"});
+        UiTheme.styleComboBox(cmbFilterStatus, 175, 38);
         btnRefreshReservasi = UiTheme.createSecondaryButton("Refresh");
         UiTheme.setButtonIcon(btnRefreshReservasi, "icons/icon-refresh-dark.png");
-        filter.add(new JLabel("Layanan:"));
-        filter.add(cmbFilterJenis);
-        filter.add(new JLabel("Status:"));
-        filter.add(cmbFilterStatus);
-        filter.add(btnRefreshReservasi);
+        filter.add(UiTheme.createLabeledFilterControl("Layanan", cmbFilterJenis));
+        filter.add(UiTheme.createLabeledFilterControl("Status Reservasi", cmbFilterStatus));
+        filter.add(UiTheme.createFilterButtonSlot(btnRefreshReservasi, 125, 38));
         panel.add(filter, BorderLayout.NORTH);
 
         modelReservasi = buatModel("Kode", "Customer", "Layanan", "Tanggal", "Total",
                 "Metode", "Status", "Pembayaran");
         tblReservasi = new JTable(modelReservasi);
         UiTheme.styleTable(tblReservasi);
+        tblReservasi.getColumnModel().getColumn(4).setCellRenderer(UiTheme.createRightCellRenderer());
+        tblReservasi.getColumnModel().getColumn(6).setCellRenderer(UiTheme.createStatusCellRenderer());
+        tblReservasi.getColumnModel().getColumn(7).setCellRenderer(UiTheme.createStatusCellRenderer());
         panel.add(new JScrollPane(tblReservasi), BorderLayout.CENTER);
 
         JPanel aksi = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
@@ -221,9 +347,7 @@ public class AdminDashboardFrame extends JFrame {
     //Tab Master Data
 
     private JPanel createMasterTab() {
-        JPanel panel = new JPanel(new BorderLayout());
-        panel.setBackground(Color.WHITE);
-        panel.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        JPanel panel = UiTheme.createCardPanel(new BorderLayout(), 14);
 
         masterTabs = new JTabbedPane();
         masterTabs.setFont(UiTheme.FONT_BODY_BOLD);
@@ -236,23 +360,27 @@ public class AdminDashboardFrame extends JFrame {
     }
 
     private JPanel createKamarPanel() {
-        modelMasterKamar = buatModel("Nomor", "Tipe", "Harga / Malam", "Kapasitas");
+        modelMasterKamar = buatModel("Nomor", "Tanggal", "Tipe", "Harga / Malam", "Kapasitas");
         tblMasterKamar = new JTable(modelMasterKamar);
         UiTheme.styleTable(tblMasterKamar);
+        tblMasterKamar.getColumnModel().getColumn(3).setCellRenderer(UiTheme.createRightCellRenderer());
 
         txtKamarNomor = new JTextField();
+        txtKamarTanggal = new JTextField(LocalDate.now().toString());
         txtKamarTipe = new JTextField();
         txtKamarHarga = new JTextField();
         spnKamarKapasitas = new JSpinner(new SpinnerNumberModel(2, 1, 20, 1));
         UiTheme.styleTextField(txtKamarNomor);
+        UiTheme.styleTextField(txtKamarTanggal);
         UiTheme.styleTextField(txtKamarTipe);
         UiTheme.styleTextField(txtKamarHarga);
 
         JPanel form = buatForm();
         tambahField(form, 0, "Nomor Kamar", txtKamarNomor);
-        tambahField(form, 1, "Tipe", txtKamarTipe);
-        tambahField(form, 2, "Harga / Malam", txtKamarHarga);
-        tambahField(form, 3, "Kapasitas", spnKamarKapasitas);
+        tambahField(form, 1, "Tanggal (yyyy-MM-dd)", txtKamarTanggal);
+        tambahField(form, 2, "Tipe", txtKamarTipe);
+        tambahField(form, 3, "Harga / Malam", txtKamarHarga);
+        tambahField(form, 4, "Kapasitas", spnKamarKapasitas);
 
         btnKamarTambah = UiTheme.createPrimaryButton("Tambah");
         UiTheme.setButtonIcon(btnKamarTambah, "icons/icon-add.png");
@@ -265,20 +393,24 @@ public class AdminDashboardFrame extends JFrame {
     }
 
     private JPanel createMejaPanel() {
-        modelMasterMeja = buatModel("Nomor Meja", "Kapasitas", "Biaya");
+        modelMasterMeja = buatModel("Nomor Meja", "Tanggal", "Kapasitas", "Biaya");
         tblMasterMeja = new JTable(modelMasterMeja);
         UiTheme.styleTable(tblMasterMeja);
+        tblMasterMeja.getColumnModel().getColumn(3).setCellRenderer(UiTheme.createRightCellRenderer());
 
         txtMejaNomor = new JTextField();
+        txtMejaTanggal = new JTextField(LocalDate.now().toString());
         txtMejaBiaya = new JTextField();
         spnMejaKapasitas = new JSpinner(new SpinnerNumberModel(4, 1, 30, 1));
         UiTheme.styleTextField(txtMejaNomor);
+        UiTheme.styleTextField(txtMejaTanggal);
         UiTheme.styleTextField(txtMejaBiaya);
 
         JPanel form = buatForm();
         tambahField(form, 0, "Nomor Meja", txtMejaNomor);
-        tambahField(form, 1, "Kapasitas", spnMejaKapasitas);
-        tambahField(form, 2, "Biaya", txtMejaBiaya);
+        tambahField(form, 1, "Tanggal (yyyy-MM-dd)", txtMejaTanggal);
+        tambahField(form, 2, "Kapasitas", spnMejaKapasitas);
+        tambahField(form, 3, "Biaya", txtMejaBiaya);
 
         btnMejaTambah = UiTheme.createPrimaryButton("Tambah");
         UiTheme.setButtonIcon(btnMejaTambah, "icons/icon-add.png");
@@ -291,26 +423,30 @@ public class AdminDashboardFrame extends JFrame {
     }
 
     private JPanel createKolamPanel() {
-        modelMasterKolam = buatModel("Nama Sesi", "Jam Mulai", "Jam Selesai", "Harga", "Kuota");
+        modelMasterKolam = buatModel("Nama Sesi", "Tanggal", "Jam Mulai", "Jam Selesai", "Harga", "Kuota");
         tblMasterKolam = new JTable(modelMasterKolam);
         UiTheme.styleTable(tblMasterKolam);
+        tblMasterKolam.getColumnModel().getColumn(4).setCellRenderer(UiTheme.createRightCellRenderer());
 
         txtKolamNama = new JTextField();
+        txtKolamTanggal = new JTextField(LocalDate.now().toString());
         txtKolamMulai = new JTextField();
         txtKolamSelesai = new JTextField();
         txtKolamHarga = new JTextField();
         spnKolamKuota = new JSpinner(new SpinnerNumberModel(20, 1, 500, 1));
         UiTheme.styleTextField(txtKolamNama);
+        UiTheme.styleTextField(txtKolamTanggal);
         UiTheme.styleTextField(txtKolamMulai);
         UiTheme.styleTextField(txtKolamSelesai);
         UiTheme.styleTextField(txtKolamHarga);
 
         JPanel form = buatForm();
         tambahField(form, 0, "Nama Sesi", txtKolamNama);
-        tambahField(form, 1, "Jam Mulai (HH:mm)", txtKolamMulai);
-        tambahField(form, 2, "Jam Selesai (HH:mm)", txtKolamSelesai);
-        tambahField(form, 3, "Harga Tiket", txtKolamHarga);
-        tambahField(form, 4, "Kuota", spnKolamKuota);
+        tambahField(form, 1, "Tanggal (yyyy-MM-dd)", txtKolamTanggal);
+        tambahField(form, 2, "Jam Mulai (HH:mm)", txtKolamMulai);
+        tambahField(form, 3, "Jam Selesai (HH:mm)", txtKolamSelesai);
+        tambahField(form, 4, "Harga Tiket", txtKolamHarga);
+        tambahField(form, 5, "Kuota", spnKolamKuota);
 
         btnKolamTambah = UiTheme.createPrimaryButton("Tambah");
         UiTheme.setButtonIcon(btnKolamTambah, "icons/icon-add.png");
@@ -384,13 +520,12 @@ public class AdminDashboardFrame extends JFrame {
     //Tab Member
 
     private JPanel createMemberTab() {
-        JPanel panel = new JPanel(new BorderLayout(0, 10));
-        panel.setBackground(Color.WHITE);
-        panel.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+        JPanel panel = UiTheme.createCardPanel(new BorderLayout(0, 12), 18);
 
         modelCustomer = buatModel("Username", "Nama", "No. HP", "Status");
         tblCustomer = new JTable(modelCustomer);
         UiTheme.styleTable(tblCustomer);
+        tblCustomer.getColumnModel().getColumn(3).setCellRenderer(UiTheme.createStatusCellRenderer());
         panel.add(new JScrollPane(tblCustomer), BorderLayout.CENTER);
 
         JPanel aksi = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
@@ -410,36 +545,32 @@ public class AdminDashboardFrame extends JFrame {
     //Tab Laporan
 
     private JPanel createLaporanTab() {
-        JPanel panel = new JPanel(new BorderLayout(0, 10));
-        panel.setBackground(Color.WHITE);
-        panel.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+        JPanel panel = UiTheme.createCardPanel(new BorderLayout(0, 12), 18);
 
         JPanel atas = new JPanel();
         atas.setLayout(new BoxLayout(atas, BoxLayout.Y_AXIS));
         atas.setOpaque(false);
 
-        JPanel filter = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        JPanel filter = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 2));
         filter.setOpaque(false);
         filter.setAlignmentX(Component.LEFT_ALIGNMENT);
         txtLaporanDari = new JTextField(10);
         txtLaporanSampai = new JTextField(10);
         UiTheme.styleTextField(txtLaporanDari);
         UiTheme.styleTextField(txtLaporanSampai);
-        txtLaporanDari.setPreferredSize(new Dimension(120, 36));
-        txtLaporanSampai.setPreferredSize(new Dimension(120, 36));
+        txtLaporanDari.setPreferredSize(new Dimension(145, 38));
+        txtLaporanSampai.setPreferredSize(new Dimension(145, 38));
         txtLaporanDari.setToolTipText("Format yyyy-MM-dd, contoh 2026-12-15. Kosongkan untuk semua periode.");
         txtLaporanSampai.setToolTipText("Format yyyy-MM-dd, contoh 2026-12-17. Kosongkan untuk semua periode.");
         cmbLaporanJenis = new JComboBox<>(new String[]{"Semua", "KAMAR", "RESTO", "KOLAM"});
+        UiTheme.styleComboBox(cmbLaporanJenis, 145, 38);
         btnTampilLaporan = UiTheme.createPrimaryButton("Tampilkan");
         btnResetLaporan = UiTheme.createSecondaryButton("Reset");
-        filter.add(new JLabel("Dari (yyyy-MM-dd):"));
-        filter.add(txtLaporanDari);
-        filter.add(new JLabel("Sampai:"));
-        filter.add(txtLaporanSampai);
-        filter.add(new JLabel("Layanan:"));
-        filter.add(cmbLaporanJenis);
-        filter.add(btnTampilLaporan);
-        filter.add(btnResetLaporan);
+        filter.add(UiTheme.createLabeledFilterControl("Dari (YYYY-MM-DD)", txtLaporanDari));
+        filter.add(UiTheme.createLabeledFilterControl("Sampai (YYYY-MM-DD)", txtLaporanSampai));
+        filter.add(UiTheme.createLabeledFilterControl("Layanan", cmbLaporanJenis));
+        filter.add(UiTheme.createFilterButtonSlot(btnTampilLaporan, 125, 38));
+        filter.add(UiTheme.createFilterButtonSlot(btnResetLaporan, 100, 38));
         atas.add(filter);
 
         JLabel catatan = new JLabel("Hanya transaksi LUNAS (tidak termasuk batal/kedaluwarsa), "
@@ -454,9 +585,7 @@ public class AdminDashboardFrame extends JFrame {
         modelLaporan = buatModel("Kode", "Tanggal", "Layanan", "Customer", "Metode", "Total");
         tblLaporan = new JTable(modelLaporan);
         UiTheme.styleTable(tblLaporan);
-        DefaultTableCellRenderer kanan = new DefaultTableCellRenderer();
-        kanan.setHorizontalAlignment(SwingConstants.RIGHT);
-        tblLaporan.getColumnModel().getColumn(5).setCellRenderer(kanan);
+        tblLaporan.getColumnModel().getColumn(5).setCellRenderer(UiTheme.createRightCellRenderer());
         panel.add(new JScrollPane(tblLaporan), BorderLayout.CENTER);
 
         JPanel ringkasan = new JPanel(new GridLayout(2, 1, 0, 2));
@@ -521,8 +650,8 @@ public class AdminDashboardFrame extends JFrame {
             daftarKamar = kamarDAO.getAll();
             modelMasterKamar.setRowCount(0);
             for (Kamar k : daftarKamar) {
-                modelMasterKamar.addRow(new Object[]{k.getNomor(), k.getTipe(),
-                        FormatUtil.rupiah(k.getHarga()), k.getKapasitas()});
+                modelMasterKamar.addRow(new Object[]{k.getNomor(), FormatUtil.tanggal(k.getTanggal()),
+                        k.getTipe(), FormatUtil.rupiah(k.getHarga()), k.getKapasitas()});
             }
         } catch (SQLException ex) {
             tampilkanErrorDb(ex);
@@ -534,6 +663,7 @@ public class AdminDashboardFrame extends JFrame {
         if (baris < 0 || baris >= daftarKamar.size()) return;
         Kamar k = daftarKamar.get(baris);
         txtKamarNomor.setText(k.getNomor());
+        txtKamarTanggal.setText(k.getTanggal().toString());
         txtKamarTipe.setText(k.getTipe());
         txtKamarHarga.setText(String.valueOf((long) k.getHarga()));
         spnKamarKapasitas.setValue(k.getKapasitas());
@@ -542,6 +672,7 @@ public class AdminDashboardFrame extends JFrame {
     private void kosongkanFormKamar() {
         tblMasterKamar.clearSelection();
         txtKamarNomor.setText("");
+        txtKamarTanggal.setText(LocalDate.now().toString());
         txtKamarTipe.setText("");
         txtKamarHarga.setText("");
         spnKamarKapasitas.setValue(2);
@@ -554,12 +685,19 @@ public class AdminDashboardFrame extends JFrame {
             peringatan("Nomor kamar dan tipe wajib diisi.");
             return null;
         }
+        LocalDate tanggal;
+        try {
+            tanggal = LocalDate.parse(txtKamarTanggal.getText().trim());
+        } catch (DateTimeParseException ex) {
+            peringatan("Format tanggal harus yyyy-MM-dd, contoh 2026-12-20.");
+            return null;
+        }
         double harga = bacaAngka(txtKamarHarga.getText());
         if (harga < 0) {
             peringatan("Harga harus berupa angka lebih dari 0.");
             return null;
         }
-        return new Kamar(id, nomor, tipe, harga, (int) spnKamarKapasitas.getValue());
+        return new Kamar(id, nomor, tanggal, tipe, harga, (int) spnKamarKapasitas.getValue());
     }
 
     private void simpanKamar(boolean baru) {
@@ -575,7 +713,7 @@ public class AdminDashboardFrame extends JFrame {
             muatKamar();
             kosongkanFormKamar();
         } catch (SQLIntegrityConstraintViolationException ex) {
-            peringatan("Nomor kamar sudah dipakai.");
+            peringatan("Nomor kamar pada tanggal tersebut sudah dipakai.");
         } catch (SQLException ex) {
             tampilkanErrorDb(ex);
         }
@@ -605,8 +743,8 @@ public class AdminDashboardFrame extends JFrame {
             daftarMeja = mejaDAO.getAll();
             modelMasterMeja.setRowCount(0);
             for (MejaRestoran m : daftarMeja) {
-                modelMasterMeja.addRow(new Object[]{m.getNomor(), m.getKapasitas(),
-                        FormatUtil.rupiah(m.getBiaya())});
+                modelMasterMeja.addRow(new Object[]{m.getNomor(), FormatUtil.tanggal(m.getTanggal()),
+                        m.getKapasitas(), FormatUtil.rupiah(m.getBiaya())});
             }
         } catch (SQLException ex) {
             tampilkanErrorDb(ex);
@@ -618,6 +756,7 @@ public class AdminDashboardFrame extends JFrame {
         if (baris < 0 || baris >= daftarMeja.size()) return;
         MejaRestoran m = daftarMeja.get(baris);
         txtMejaNomor.setText(m.getNomor());
+        txtMejaTanggal.setText(m.getTanggal().toString());
         spnMejaKapasitas.setValue(m.getKapasitas());
         txtMejaBiaya.setText(String.valueOf((long) m.getBiaya()));
     }
@@ -625,6 +764,7 @@ public class AdminDashboardFrame extends JFrame {
     private void kosongkanFormMeja() {
         tblMasterMeja.clearSelection();
         txtMejaNomor.setText("");
+        txtMejaTanggal.setText(LocalDate.now().toString());
         txtMejaBiaya.setText("");
         spnMejaKapasitas.setValue(4);
     }
@@ -635,12 +775,19 @@ public class AdminDashboardFrame extends JFrame {
             peringatan("Nomor meja wajib diisi.");
             return null;
         }
+        LocalDate tanggal;
+        try {
+            tanggal = LocalDate.parse(txtMejaTanggal.getText().trim());
+        } catch (DateTimeParseException ex) {
+            peringatan("Format tanggal harus yyyy-MM-dd, contoh 2026-12-20.");
+            return null;
+        }
         double biaya = bacaAngka(txtMejaBiaya.getText());
         if (biaya < 0) {
             peringatan("Biaya harus berupa angka lebih dari 0.");
             return null;
         }
-        return new MejaRestoran(id, nomor, (int) spnMejaKapasitas.getValue(), biaya);
+        return new MejaRestoran(id, nomor, tanggal, (int) spnMejaKapasitas.getValue(), biaya);
     }
 
     private void simpanMeja(boolean baru) {
@@ -656,7 +803,7 @@ public class AdminDashboardFrame extends JFrame {
             muatMeja();
             kosongkanFormMeja();
         } catch (SQLIntegrityConstraintViolationException ex) {
-            peringatan("Nomor meja sudah dipakai.");
+            peringatan("Nomor meja pada tanggal tersebut sudah dipakai.");
         } catch (SQLException ex) {
             tampilkanErrorDb(ex);
         }
@@ -686,8 +833,8 @@ public class AdminDashboardFrame extends JFrame {
             daftarKolam = kolamDAO.getAll();
             modelMasterKolam.setRowCount(0);
             for (SesiKolam s : daftarKolam) {
-                modelMasterKolam.addRow(new Object[]{s.getNama(), s.getJamMulai(), s.getJamSelesai(),
-                        FormatUtil.rupiah(s.getHarga()), s.getKuota()});
+                modelMasterKolam.addRow(new Object[]{s.getNama(), FormatUtil.tanggal(s.getTanggal()),
+                        s.getJamMulai(), s.getJamSelesai(), FormatUtil.rupiah(s.getHarga()), s.getKuota()});
             }
         } catch (SQLException ex) {
             tampilkanErrorDb(ex);
@@ -699,6 +846,7 @@ public class AdminDashboardFrame extends JFrame {
         if (baris < 0 || baris >= daftarKolam.size()) return;
         SesiKolam s = daftarKolam.get(baris);
         txtKolamNama.setText(s.getNama());
+        txtKolamTanggal.setText(s.getTanggal().toString());
         txtKolamMulai.setText(s.getJamMulai().toString());
         txtKolamSelesai.setText(s.getJamSelesai().toString());
         txtKolamHarga.setText(String.valueOf((long) s.getHarga()));
@@ -708,6 +856,7 @@ public class AdminDashboardFrame extends JFrame {
     private void kosongkanFormKolam() {
         tblMasterKolam.clearSelection();
         txtKolamNama.setText("");
+        txtKolamTanggal.setText(LocalDate.now().toString());
         txtKolamMulai.setText("");
         txtKolamSelesai.setText("");
         txtKolamHarga.setText("");
@@ -718,6 +867,13 @@ public class AdminDashboardFrame extends JFrame {
         String nama = txtKolamNama.getText().trim();
         if (nama.isEmpty()) {
             peringatan("Nama sesi wajib diisi.");
+            return null;
+        }
+        LocalDate tanggal;
+        try {
+            tanggal = LocalDate.parse(txtKolamTanggal.getText().trim());
+        } catch (DateTimeParseException ex) {
+            peringatan("Format tanggal harus yyyy-MM-dd, contoh 2026-12-20.");
             return null;
         }
         LocalTime mulai, selesai;
@@ -737,7 +893,7 @@ public class AdminDashboardFrame extends JFrame {
             peringatan("Harga harus berupa angka lebih dari 0.");
             return null;
         }
-        return new SesiKolam(id, nama, mulai, selesai, harga, (int) spnKolamKuota.getValue());
+        return new SesiKolam(id, nama, tanggal, mulai, selesai, harga, (int) spnKolamKuota.getValue());
     }
 
     private void simpanKolam(boolean baru) {
@@ -964,7 +1120,18 @@ public class AdminDashboardFrame extends JFrame {
     }
 
     private void initListeners() {
-        tabPane.addChangeListener(e -> muatTabAktif());
+        tabPane.addChangeListener(e -> {
+            updateSidebarNav(tabPane.getSelectedIndex());
+            if (currentUser.getId() > 0) {
+                muatTabAktif();
+            }
+        });
+        btnProfil.addActionListener(e -> new ProfileDialog(
+                this,
+                currentUser,
+                userDAO,
+                () -> lblUserInfo.setText(currentUser.getNama() + " (@" + currentUser.getUsername() + ")")
+        ).setVisible(true));
         btnLogout.addActionListener(e -> {
             new LoginFrame().setVisible(true);
             dispose();

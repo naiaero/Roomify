@@ -54,15 +54,14 @@ public class BookingPassDialog extends JDialog {
         pass.setBackground(Color.WHITE);
         pass.setBorder(BorderFactory.createLineBorder(UiTheme.BORDER, 1));
 
-        JPanel kepala = new JPanel();
+        JPanel kepala = UiTheme.createGradientHeader();
         kepala.setLayout(new BoxLayout(kepala, BoxLayout.Y_AXIS));
-        kepala.setBackground(UiTheme.PRIMARY);
-        kepala.setBorder(BorderFactory.createEmptyBorder(16, 22, 16, 22));
+        kepala.setBorder(BorderFactory.createEmptyBorder(16, 22, 18, 22));
         JLabel brand = UiTheme.createBrandLogoLabel(false, 185, 47);
         JLabel judul = new JLabel("Booking Pass / E-Receipt");
         judul.setFont(UiTheme.FONT_SUBTITLE);
         judul.setForeground(Color.WHITE);
-        judul.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
+        judul.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 12));
         judul.setAlignmentX(Component.LEFT_ALIGNMENT);
         kepala.add(brand);
         kepala.add(judul);
@@ -123,21 +122,23 @@ public class BookingPassDialog extends JDialog {
     private int tambahBaris(JPanel p, int baris, String label, String nilai, boolean tebal) {
         GridBagConstraints g = new GridBagConstraints();
         g.gridy = baris;
+        g.fill = GridBagConstraints.HORIZONTAL;
         g.anchor = GridBagConstraints.WEST;
-        g.insets = new Insets(3, 0, 3, 24);
+        g.weightx = 0.45;
+        g.insets = new Insets(4, 0, 4, 20);
         JLabel l = new JLabel(label);
         l.setFont(UiTheme.FONT_BODY);
         l.setForeground(UiTheme.TEXT_MUTED);
         g.gridx = 0;
         p.add(l, g);
 
-        JLabel v = new JLabel(nilai);
+        JLabel v = new JLabel(nilai, SwingConstants.RIGHT);
         v.setFont(tebal ? UiTheme.FONT_SECTION : UiTheme.FONT_BODY_BOLD);
         v.setForeground(UiTheme.TEXT_PRIMARY);
         g.gridx = 1;
         g.anchor = GridBagConstraints.EAST;
-        g.weightx = 1;
-        g.insets = new Insets(3, 0, 3, 0);
+        g.weightx = 0.55;
+        g.insets = new Insets(4, 0, 4, 0);
         p.add(v, g);
         return baris + 1;
     }
@@ -178,7 +179,7 @@ public class BookingPassDialog extends JDialog {
             java.util.Random acak = new java.util.Random(kode.hashCode());
             for (int y = 0; y < SEL; y++)
                 for (int x = 0; x < SEL; x++) pola[y][x] = acak.nextBoolean();
-            setPreferredSize(new Dimension(300, SEL * UKURAN + 28));
+            setPreferredSize(new Dimension(445, SEL * UKURAN + 28));
         }
 
         @Override

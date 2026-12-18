@@ -30,6 +30,7 @@ SET time_zone = "+00:00";
 CREATE TABLE `kamar` (
   `id` int NOT NULL,
   `nomor` varchar(10) NOT NULL,
+  `tanggal` date NOT NULL,
   `tipe` varchar(30) NOT NULL,
   `harga` decimal(12,2) NOT NULL,
   `kapasitas` int NOT NULL,
@@ -40,8 +41,8 @@ CREATE TABLE `kamar` (
 -- Dumping data for table `kamar`
 --
 
-INSERT INTO `kamar` (`id`, `nomor`, `tipe`, `harga`, `kapasitas`, `aktif`) VALUES
-(1, '001', 'Regular', 200000.00, 2, 1);
+INSERT INTO `kamar` (`id`, `nomor`, `tanggal`, `tipe`, `harga`, `kapasitas`, `aktif`) VALUES
+(1, '001', '2026-12-15', 'Regular', 200000.00, 2, 1);
 
 -- --------------------------------------------------------
 
@@ -52,6 +53,7 @@ INSERT INTO `kamar` (`id`, `nomor`, `tipe`, `harga`, `kapasitas`, `aktif`) VALUE
 CREATE TABLE `meja_restoran` (
   `id` int NOT NULL,
   `nomor` varchar(10) NOT NULL,
+  `tanggal` date NOT NULL,
   `kapasitas` int NOT NULL,
   `biaya` decimal(12,2) NOT NULL,
   `aktif` tinyint(1) NOT NULL DEFAULT '1'
@@ -120,6 +122,7 @@ INSERT INTO `reservasi_addon` (`id`, `reservasi_id`, `nama`, `harga`, `jumlah`) 
 CREATE TABLE `sesi_kolam` (
   `id` int NOT NULL,
   `nama` varchar(30) NOT NULL,
+  `tanggal` date NOT NULL,
   `jam_mulai` time NOT NULL,
   `jam_selesai` time NOT NULL,
   `harga` decimal(12,2) NOT NULL,
@@ -159,14 +162,14 @@ INSERT INTO `users` (`id`, `username`, `password`, `nama`, `no_hp`, `role`) VALU
 --
 ALTER TABLE `kamar`
   ADD PRIMARY KEY (`id`),
-  ADD UNIQUE KEY `nomor` (`nomor`);
+  ADD UNIQUE KEY `nomor_tanggal` (`nomor`, `tanggal`);
 
 --
 -- Indexes for table `meja_restoran`
 --
 ALTER TABLE `meja_restoran`
   ADD PRIMARY KEY (`id`),
-  ADD UNIQUE KEY `nomor` (`nomor`);
+  ADD UNIQUE KEY `nomor_tanggal` (`nomor`, `tanggal`);
 
 --
 -- Indexes for table `reservasi`

@@ -1,11 +1,15 @@
 package view;
 
 import DAO.UserDAO;
+
+import javax.swing.*;
 import java.awt.*;
 import java.sql.SQLException;
 import java.sql.SQLIntegrityConstraintViolationException;
-import javax.swing.*;
 
+/**
+ * Halaman registrasi customer modern dengan layout split-panel (hero + form card).
+ */
 public class RegisterFrame extends JFrame {
     private final UserDAO userDAO = new UserDAO();
 
@@ -20,8 +24,8 @@ public class RegisterFrame extends JFrame {
     public RegisterFrame() {
         setTitle("Roomify - Daftar Akun");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(480, 640);
-        setMinimumSize(new Dimension(440, 600));
+        setSize(900, 640);
+        setMinimumSize(new Dimension(820, 580));
         setLocationRelativeTo(null);
         UiTheme.applyWindowIcons(this);
 
@@ -32,23 +36,35 @@ public class RegisterFrame extends JFrame {
         JPanel root = new JPanel(new BorderLayout());
         root.setBackground(UiTheme.BG_LIGHT);
 
-        root.add(UiTheme.createAuthHeader(
-                "Buat Akun Customer",
-                "Daftar sebagai customer reguler untuk mulai memesan layanan"
-        ), BorderLayout.NORTH);
+        root.add(UiTheme.createHeroSidebar(
+                "Gabung dengan Roomify",
+                "Buat akun customer gratis untuk mulai memesan kamar, restoran, dan kolam renang."
+        ), BorderLayout.WEST);
 
         JPanel formWrapper = new JPanel(new GridBagLayout());
         formWrapper.setBackground(UiTheme.BG_LIGHT);
-        formWrapper.setBorder(BorderFactory.createEmptyBorder(20, 28, 20, 28));
+        formWrapper.setBorder(BorderFactory.createEmptyBorder(22, 34, 22, 34));
 
-        JPanel card = new JPanel(new GridBagLayout());
-        card.setBackground(UiTheme.CARD_BG);
-        card.setBorder(UiTheme.createCardBorder());
+        JPanel card = UiTheme.createCardPanel(new GridBagLayout(), 22);
 
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.gridx = 0;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
+
+        JLabel lblFormTitle = new JLabel("Daftar Akun Portal Roomify");
+        lblFormTitle.setFont(UiTheme.FONT_TITLE);
+        lblFormTitle.setForeground(UiTheme.TEXT_PRIMARY);
+        gbc.gridy = 0;
+        gbc.insets = new Insets(0, 0, 2, 0);
+        card.add(lblFormTitle, gbc);
+
+        JLabel lblFormSub = new JLabel("Lengkapi data diri Anda untuk mulai melakukan reservasi");
+        lblFormSub.setFont(UiTheme.FONT_SMALL);
+        lblFormSub.setForeground(UiTheme.TEXT_MUTED);
+        gbc.gridy = 1;
+        gbc.insets = new Insets(0, 0, 14, 0);
+        card.add(lblFormSub, gbc);
 
         txtNama = new JTextField();
         txtUsername = new JTextField();
@@ -56,7 +72,7 @@ public class RegisterFrame extends JFrame {
         txtPassword = new JPasswordField();
         txtKonfirmasiPassword = new JPasswordField();
 
-        int row = 0;
+        int row = 2;
         row = addField(card, gbc, row, "Nama Lengkap", txtNama);
         row = addField(card, gbc, row, "Username", txtUsername);
         row = addField(card, gbc, row, "No. HP / WhatsApp", txtNoHp);
@@ -80,6 +96,7 @@ public class RegisterFrame extends JFrame {
 
         JScrollPane scrollPane = new JScrollPane(formWrapper);
         scrollPane.setBorder(null);
+        scrollPane.getViewport().setBackground(UiTheme.BG_LIGHT);
         scrollPane.getVerticalScrollBar().setUnitIncrement(14);
         root.add(scrollPane, BorderLayout.CENTER);
 
@@ -92,12 +109,12 @@ public class RegisterFrame extends JFrame {
         label.setFont(UiTheme.FONT_BODY_BOLD);
         label.setForeground(UiTheme.TEXT_PRIMARY);
         gbc.gridy = row++;
-        gbc.insets = new Insets(0, 0, 5, 0);
+        gbc.insets = new Insets(0, 0, 4, 0);
         card.add(label, gbc);
 
         UiTheme.styleTextField(field);
         gbc.gridy = row++;
-        gbc.insets = new Insets(0, 0, 12, 0);
+        gbc.insets = new Insets(0, 0, 10, 0);
         card.add(field, gbc);
         return row;
     }

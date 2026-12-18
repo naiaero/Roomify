@@ -43,6 +43,27 @@ public class UserDAO {
         }
     }
 
+    public boolean updateProfile(int userId, String nama, String noHp) throws SQLException {
+        // Username sengaja tidak diubah karena hanya dibuat sekali saat registrasi
+        String sql = "UPDATE users SET nama=?, no_hp=? WHERE id=?";
+        try (Connection c = DatabaseConnection.getConnection(); PreparedStatement p = c.prepareStatement(sql)) {
+            p.setString(1, nama);
+            p.setString(2, noHp);
+            p.setInt(3, userId);
+            return p.executeUpdate() == 1;
+        }
+    }
+
+    public boolean ubahPassword(int userId, String passwordLama, String passwordBaru) throws SQLException {
+        String sql = "UPDATE users SET password=SHA2(?,256) WHERE id=? AND password=SHA2(?,256)";
+        try (Connection c = DatabaseConnection.getConnection(); PreparedStatement p = c.prepareStatement(sql)) {
+            p.setString(1, passwordBaru);
+            p.setInt(2, userId);
+            p.setString(3, passwordLama);
+            return p.executeUpdate() == 1;
+        }
+    }
+
     public List<User> getAllCustomer() throws SQLException {
         List<User> list = new ArrayList<>();
         try (Connection c = DatabaseConnection.getConnection();
